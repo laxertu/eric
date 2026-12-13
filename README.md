@@ -14,10 +14,10 @@ Starting from 3.0.0, the project follows [semantic versioning](https://semver.or
 
 *Related packages*
 
-Not yet updated for 3.0.0: use them with eric-sse 2.x.
+Both work with eric-sse 3, on Python 3.10 and 3.11.
 
 * https://pypi.org/project/eric-redis-queues/ Redis integration
-* https://pypi.org/project/eric-api/ FastApi microservice
+* https://pypi.org/project/eric-api/ SSE messaging microservice, with REST (FastApi) and gRPC servers
 
 *Features*
 
@@ -32,15 +32,15 @@ Not yet updated for 3.0.0: use them with eric-sse 2.x.
 
 *Possible applications*
 
-* Message delivery mechanisms based on Server Side Events model
+* Message delivery mechanisms based on Server-Sent Events model
 * Message queue processing (logging, ETL, http based notification systems, etc)
 
 *Documentation*
 
 * Reference https://laxertu.github.io/eric/docs.html
 * Tutorials https://laxertu.github.io/eric/tutorials.html
-* A good example of usage is eric api service definition: https://github.com/laxertu/eric-api/blob/master/eric_api.py (eric-sse 2.x)
-* Some more example about other usages of the library: https://github.com/laxertu/eric/tree/master/examples
+* A good example of usage is how eric-api manages its channels: https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py
+* Some more examples of other usages of the library: https://github.com/laxertu/eric/tree/master/examples
 
 
 *Trivia*
