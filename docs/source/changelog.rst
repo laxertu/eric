@@ -1,6 +1,6 @@
 Changelog
 =========
-3.1.0 (unreleased)
+3.1.0
 
 * FIX: SimpleDistributedApplicationListener.dispatch_to() keeps the message id, that was dropped when signing the message
 * SocketServer accepts an optional message id, key "i", on dispatch and broadcast. Added message_id parameter to SocketClient.dispatch() and broadcast_message()

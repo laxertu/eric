@@ -322,6 +322,7 @@ An implementation of a socket server that acts as a controller to interact with 
     "v": "verb"
     "t": "message type"
     "p": "message payload"
+    "i": "message id (optional)"
     "r": "receiver (connection id when verb is 'rl')"
 }
 ```
@@ -422,22 +423,24 @@ see [`SocketServer`](#eric_sse.servers.SocketServer)
 
 <a id="eric_sse.clients.SocketClient.broadcast_message"></a>
 
-#### *async* broadcast_message(channel_id, message_type, payload)
+#### *async* broadcast_message(channel_id, message_type, payload, message_id=None)
 
 * **Parameters:**
   * **channel_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
   * **message_type** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
   * **payload** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict) *|* [*int*](https://docs.python.org/3/builtins/functions.html#int) *|* [*float*](https://docs.python.org/3/builtins/functions.html#float))
+  * **message_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
 
 <a id="eric_sse.clients.SocketClient.dispatch"></a>
 
-#### *async* dispatch(channel_id, receiver_id, message_type, payload)
+#### *async* dispatch(channel_id, receiver_id, message_type, payload, message_id=None)
 
 * **Parameters:**
   * **channel_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
   * **receiver_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
   * **message_type** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
   * **payload** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict) *|* [*int*](https://docs.python.org/3/builtins/functions.html#int) *|* [*float*](https://docs.python.org/3/builtins/functions.html#float))
+  * **message_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
 
 <a id="eric_sse.clients.SocketClient.remove_connection"></a>
 

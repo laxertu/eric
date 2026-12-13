@@ -49,12 +49,12 @@ from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.contracts.repository import ChannelRepositoryContract
 from eric_sse.prefabs import SSEChannel
 
-from my_package import RedisStorage
+from my_package import RedisQueue, RedisStorage
 
 
 class RedisStorageTestCase(ChannelRepositoryContract, TestCase):
     def create_builder(self) -> ChannelRepositoryBuilder:
-        return ChannelRepositoryBuilder(SSEChannel, RedisStorage())
+        return ChannelRepositoryBuilder(SSEChannel, RedisStorage()).queues(RedisQueue)
 
     def channel_data(self) -> dict:
         return {'retry_timeout_milliseconds': 10}
@@ -69,6 +69,10 @@ Contracts are not `TestCase` themselves, so test runners do not collect the abst
 * **Start every test from empty storages.** Some tests check that a repository returns exactly what was persisted.
   With an external storage, either clean it in `setUp` / `tearDown`, or have `create_builder()` return a builder
   over a new namespace (e.g. a random key prefix) each time.
+* **With a storage that serialises values, use queues it can serialise.** Queues are persisted with their connections,
+  so if your storage uses e.g. `pickle`, queues must be picklable. The default [`InMemoryQueue`](reference/entities.md#eric_sse.queues.InMemoryQueue)
+  isn’t: give the builder another one with [`queues()`](reference/persistence.md#eric_sse.builder.ChannelRepositoryBuilder.queues). See the common
+  causes of failures in [How to test a custom channel repository](howto_repository.md).
 * **Do not redefine or skip contract tests.** A skipped or redefined test is not a passed one, so the implementation
   cannot be considered valid.
 * You can add your own tests to the same class: they do not affect the contract.
