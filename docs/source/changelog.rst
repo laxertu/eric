@@ -1,6 +1,17 @@
 Changelog
 =========
-3.0.0 (unreleased)
+3.1.0 (unreleased)
+
+* FIX: SimpleDistributedApplicationListener.dispatch_to() keeps the message id, that was dropped when signing the message
+* SocketServer accepts an optional message id, key "i", on dispatch and broadcast. Added message_id parameter to SocketClient.dispatch() and broadcast_message()
+* Docs: Reliable Queue page explains why handlers should be idempotent, and how
+
+3.0.1
+
+* FIX: ChannelErrorHandlingContract passes outside eric's own test suite (#53): its traceback test captures the eric_sse logger at DEBUG level, and BrokenQueue extends Queue instead of InMemoryQueue, so serialising storages can persist it
+* Docs: fixed semantic versioning link in the index page. Method names in the overview and in the KvStorage tutorial link to the reference
+
+3.0.0
 
 * Python 3.12, 3.13 and 3.14 support, tested in CI
 * FIX: SocketServer shutdown no longer hangs on Python 3.12+ (SIGTERM was ignored): it closes every client connection when its command is done, and ends open streams ('l', 'w') on shutdown. SocketClient.stream closes its connection when the stream ends
