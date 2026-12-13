@@ -405,12 +405,12 @@ class, without <code class="docutils literal notranslate"><span class="pre">chan
 <span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.contracts.repository</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelRepositoryContract</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.prefabs</span><span class="w"> </span><span class="kn">import</span> <span class="n">SSEChannel</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">my_package</span><span class="w"> </span><span class="kn">import</span> <span class="n">RedisStorage</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">my_package</span><span class="w"> </span><span class="kn">import</span> <span class="n">RedisQueue</span><span class="p">,</span> <span class="n">RedisStorage</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">RedisStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">TestCase</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">create_builder</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">(</span><span class="n">SSEChannel</span><span class="p">,</span> <span class="n">RedisStorage</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">(</span><span class="n">SSEChannel</span><span class="p">,</span> <span class="n">RedisStorage</span><span class="p">())</span><span class="o">.</span><span class="n">queues</span><span class="p">(</span><span class="n">RedisQueue</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">channel_data</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span><span class="s1">'retry_timeout_milliseconds'</span><span class="p">:</span> <span class="mi">10</span><span class="p">}</span>
@@ -424,6 +424,10 @@ class, without <code class="docutils literal notranslate"><span class="pre">chan
 <li><p><strong>Start every test from empty storages.</strong> Some tests check that a repository returns exactly what was persisted.
 With an external storage, either clean it in <code class="docutils literal notranslate"><span class="pre">setUp</span></code> / <code class="docutils literal notranslate"><span class="pre">tearDown</span></code>, or have <code class="docutils literal notranslate"><span class="pre">create_builder()</span></code> return a builder
 over a new namespace (e.g. a random key prefix) each time.</p></li>
+<li><p><strong>With a storage that serialises values, use queues it can serialise.</strong> Queues are persisted with their connections,
+so if your storage uses e.g. <code class="docutils literal notranslate"><span class="pre">pickle</span></code>, queues must be picklable. The default <a class="reference internal" href="reference/entities.html#eric_sse.queues.InMemoryQueue" title="eric_sse.queues.InMemoryQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryQueue</span></code></a>
+isn’t: give the builder another one with <a class="reference internal" href="reference/persistence.html#eric_sse.builder.ChannelRepositoryBuilder.queues" title="eric_sse.builder.ChannelRepositoryBuilder.queues"><code class="xref py py-meth docutils literal notranslate"><span class="pre">queues()</span></code></a>. See the common
+causes of failures in <a class="reference internal" href="howto_repository.html"><span class="doc">How to test a custom channel repository</span></a>.</p></li>
 <li><p><strong>Do not redefine or skip contract tests.</strong> A skipped or redefined test is not a passed one, so the implementation
 cannot be considered valid.</p></li>
 <li><p>You can add your own tests to the same class: they do not affect the contract.</p></li>

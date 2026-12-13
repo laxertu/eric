@@ -36,16 +36,16 @@ Starting from 3.0.0, the project follows `semantic versioning <https://semver.or
 
 *Possible applications*
 
-* Message delivery mechanisms based on Server SEnt Events model
+* Message delivery mechanisms based on Server-Sent Events model
 * Message queue processing (logging, event-driven mechanisms, etc)
-* See https://github.com/laxertu/eric-api (not yet updated for 3.0.0)
+* See https://github.com/laxertu/eric-api, a microservice with REST and gRPC servers
 
 *Sources*
 
 * Home https://github.com/laxertu/eric
 * Tutorials: :doc:`tutorials`
 * Examples https://github.com/laxertu/eric/tree/master/examples
-* Api service definition: https://github.com/laxertu/eric-api/blob/master/eric_api.py (eric-sse 2.x)
+* How eric-api manages its channels: https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py
 
 
 *Trivia*

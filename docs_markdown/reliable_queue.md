@@ -37,6 +37,26 @@ except Exception:
 `ack` and `nack` return `False` if the message isn’t in flight: unknown id, already acknowledged, or already put
 back in the queue because its visibility timeout expired. In the last case it will be delivered again.
 
+**Handling redeliveries**
+
+As delivery is *at least once*, the same message can be handled twice, e.g. when a consumer handles it but fails before
+acknowledging it. So handlers should be idempotent: handling a message again must have no further effect.
+
+The library doesn’t discard duplicates, because only your application knows what makes two messages the same, and for
+how long. Use a key of your domain, such as an order number, and let the storage that already keeps that data reject
+repetitions, e.g. with a unique constraint:
+
+```python
+def handle(message):
+    try:
+        orders.insert(number=message.payload['order_number'])
+    except DuplicateOrder:
+        pass  # Already handled: nothing to do, and the message can be acknowledged
+```
+
+The message’s own id can be that key too, if the sender sets it and repeats it when sending the same message again. Read
+it from `msg.message.id`: `msg.id` is the one to acknowledge with, and it’s different each time a message is pushed.
+
 **What is returned**
 
 A [`ReliableMessage`](reference/queue_patterns.md#eric_sse.queue_patterns.ReliableMessage) wraps the pushed message and adds:

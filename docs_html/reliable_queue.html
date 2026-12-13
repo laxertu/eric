@@ -362,6 +362,21 @@ With <code class="docutils literal notranslate"><span class="pre">visibility_tim
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">ack</span></code> and <code class="docutils literal notranslate"><span class="pre">nack</span></code> return <code class="docutils literal notranslate"><span class="pre">False</span></code> if the message isn’t in flight: unknown id, already acknowledged, or already put
 back in the queue because its visibility timeout expired. In the last case it will be delivered again.</p>
+<p><strong>Handling redeliveries</strong></p>
+<p>As delivery is <em>at least once</em>, the same message can be handled twice, e.g. when a consumer handles it but fails before
+acknowledging it. So handlers should be idempotent: handling a message again must have no further effect.</p>
+<p>The library doesn’t discard duplicates, because only your application knows what makes two messages the same, and for
+how long. Use a key of your domain, such as an order number, and let the storage that already keeps that data reject
+repetitions, e.g. with a unique constraint:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span><span class="n">message</span><span class="p">):</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">orders</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="n">number</span><span class="o">=</span><span class="n">message</span><span class="o">.</span><span class="n">payload</span><span class="p">[</span><span class="s1">'order_number'</span><span class="p">])</span>
+    <span class="k">except</span> <span class="n">DuplicateOrder</span><span class="p">:</span>
+        <span class="k">pass</span>  <span class="c1"># Already handled: nothing to do, and the message can be acknowledged</span>
+</pre></div>
+</div>
+<p>The message’s own id can be that key too, if the sender sets it and repeats it when sending the same message again. Read
+it from <code class="docutils literal notranslate"><span class="pre">msg.message.id</span></code>: <code class="docutils literal notranslate"><span class="pre">msg.id</span></code> is the one to acknowledge with, and it’s different each time a message is pushed.</p>
 <p><strong>What is returned</strong></p>
 <p>A <a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableMessage" title="eric_sse.queue_patterns.ReliableMessage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableMessage</span></code></a> wraps the pushed message and adds:</p>
 <ul class="simple">
