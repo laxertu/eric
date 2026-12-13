@@ -56,21 +56,36 @@ class SocketClient:
         finally:
             w.close()
 
-    async def broadcast_message(self, channel_id: str, message_type: str, payload: str | dict | int | float):
+    async def broadcast_message(
+            self,
+            channel_id: str,
+            message_type: str,
+            payload: str | dict | int | float,
+            message_id: str | None = None
+    ):
         return await self.send_payload({
             'v': 'b',
             'c': channel_id,
             't': message_type,
-            'p': payload
+            'p': payload,
+            'i': message_id
         })
 
-    async def dispatch(self, channel_id: str, receiver_id: str, message_type: str, payload: str | dict | int | float):
+    async def dispatch(
+            self,
+            channel_id: str,
+            receiver_id: str,
+            message_type: str,
+            payload: str | dict | int | float,
+            message_id: str | None = None
+    ):
         return await self.send_payload({
             'v': 'd',
             'c': channel_id,
             'r': receiver_id,
             't': message_type,
-            'p': payload
+            'p': payload,
+            'i': message_id
         })
 
     async def remove_connection(self, channel_id: str, connection_id: str):

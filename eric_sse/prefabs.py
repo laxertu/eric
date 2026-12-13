@@ -225,7 +225,10 @@ class SimpleDistributedApplicationListener(MessageQueueListener[SignedMessage]):
         if self.__registration is None:
             raise InvalidChannelException('Listener has no channel: register it to a channel')
         channel, connection_id = self.__registration
-        channel.dispatch(receiver_id, SignedMessage(sender_id=connection_id, msg_type=msg.type, msg_payload=msg.payload))
+        channel.dispatch(
+            receiver_id,
+            SignedMessage(sender_id=connection_id, msg_type=msg.type, msg_payload=msg.payload, msg_id=msg.id)
+        )
 
     def on_message(self, msg: SignedMessage) -> None:
         """Executes action corresponding to message's type"""

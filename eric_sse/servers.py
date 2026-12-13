@@ -61,6 +61,7 @@ class SocketServer:
             "v": "verb"
             "t": "message type"
             "p": "message payload"
+            "i": "message id (optional)"
             "r": "receiver (connection id when verb is 'rl')"
         }
 
@@ -118,7 +119,7 @@ class SocketServer:
             channel_id = parsed.get('c')
             message = None
             if verb not in ['w', 'c', 'l', 'r', 'rl', 'rc']:
-                message = Message(msg_type=parsed['t'], msg_payload=parsed.get('p'))
+                message = Message(msg_type=parsed['t'], msg_payload=parsed.get('p'), msg_id=parsed.get('i'))
 
             receiver_id: str = parsed.get('r')
             return channel_id, verb, message, receiver_id

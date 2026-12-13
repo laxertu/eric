@@ -107,6 +107,16 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
         with self.assertRaises(NoMessagesException):
             self.channel.deliver_next(other.id)
 
+    async def test_message_id_is_optional_and_reaches_the_receiver(self):
+        connection = self._subscribe()
+
+        await self.client.dispatch(self.channel.id, connection.id, message_type='txt', payload={}, message_id='1')
+        await self.client.broadcast_message(self.channel.id, message_type='txt', payload={}, message_id='2')
+        await self.client.dispatch(self.channel.id, connection.id, message_type='txt', payload={})
+        await self.client.send_payload({'v': 'd', 'c': self.channel.id, 'r': connection.id, 't': 'txt'})
+
+        self.assertEqual(['1', '2', None, None], [self.channel.deliver_next(connection.id).id for _ in range(4)])
+
     async def test_removed_connection_no_longer_receives_messages(self):
         connection_id = await self.client.register(self.channel.id)
 

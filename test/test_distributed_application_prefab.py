@@ -49,6 +49,16 @@ class DistributedListenerTestCase(IsolatedAsyncioTestCase):
         types = [m['event'] async for m in ssc.message_stream(bob.id)]
         self.assertEqual(['hello_ack', 'stop'], types)
 
+    async def test_dispatch_to_keeps_the_message_id(self):
+        channel = SimpleDistributedApplicationChannel()
+        alice = await self.create_listener(channel)
+        bob = await self.create_listener(channel)
+
+        bob.listener.dispatch_to(alice.id, Message(msg_type='hello', msg_id='order-1'))
+
+        self.assertEqual('order-1', channel.deliver_next(alice.id).id)
+
+
 class SetActionTestCase(IsolatedAsyncioTestCase):
     async def test_internal_actions_cannot_be_overridden(self):
         listener = SimpleDistributedApplicationListener()
