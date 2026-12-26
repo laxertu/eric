@@ -14,7 +14,7 @@ Starting from 3.0.0, the project follows [semantic versioning](https://semver.or
 
 *Related packages*
 
-Both work with eric-sse 3, on Python 3.10 and 3.11.
+Both work with eric-sse 3, on Python 3.10 to 3.14, as eric-sse itself does.
 
 * https://pypi.org/project/eric-redis-queues/ Redis integration
 * https://pypi.org/project/eric-api/ SSE messaging microservice, with REST (FastApi) and gRPC servers
