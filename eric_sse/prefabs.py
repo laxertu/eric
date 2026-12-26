@@ -203,10 +203,8 @@ class SimpleDistributedApplicationListener(MessageQueueListener[SignedMessage]):
         }
 
     def __getstate__(self) -> dict:
-        # The channel would bring all its connections with it. on_registered() sets it again on load
-        state = self.__dict__.copy()
-        state['_SimpleDistributedApplicationListener__registration'] = None
-        return state
+        # Without its channel, that would bring all its connections: on_registered() sets it again on load
+        return {**self.__dict__, '_SimpleDistributedApplicationListener__registration': None}
 
     def on_registered(self, channel: AbstractChannel[SignedMessage, SignedMessage], connection_id: str) -> None:
         """Keeps **channel**, to dispatch messages through it, and **connection_id**, to sign them."""
