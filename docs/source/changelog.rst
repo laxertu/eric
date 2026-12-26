@@ -4,6 +4,8 @@ Changelog
 
 * FIX: SimpleDistributedApplicationListener no longer hides a KeyError raised by an action as "Unknown action": it is logged as an error and passed to listener error handlers, like any other exception. Applications may see errors that were silent before
 * FIX: ReliableQueue no longer loses a message when the wrapped queue fails while putting it back, on nack() or after its visibility timeout: it stays in flight
+* FIX: the default Queue.wait_pop() no longer loses a message when it is cancelled, e.g. because a client disconnects: it is put back, at the end of the queue. It affected custom queues that don't override it, also wrapped in a ReliableQueue
+* QueueContract checks that a cancelled wait loses no message: custom queues overriding wait_pop() may fail it
 
 3.1.0
 

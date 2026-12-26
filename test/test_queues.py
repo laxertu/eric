@@ -1,5 +1,7 @@
 import asyncio
-from unittest import IsolatedAsyncioTestCase
+import threading
+import time
+from unittest import IsolatedAsyncioTestCase, TestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.message import Message, MessageContract
@@ -43,6 +45,71 @@ class ReliableQueueAsPlainQueueTestCase(QueueContract, IsolatedAsyncioTestCase):
 
     def channel_data(self) -> dict:
         return {}
+
+
+class ReliableQueueOnSyncOnlyQueueTestCase(QueueContract, IsolatedAsyncioTestCase):
+    def create_builder(self) -> ChannelRepositoryBuilder:
+        return ChannelRepositoryBuilder(SSEChannel).queues(lambda: ReliableQueue(SyncOnlyQueue()))
+
+    def channel_data(self) -> dict:
+        return {}
+
+
+class CancelledDefaultWaitTestCase(TestCase):
+    """The default wait_pop() runs pop() in a thread, that goes on after the wait is cancelled."""
+
+    def test_message_popped_just_before_the_cancellation_is_put_back(self):
+        class SlowQueue(SyncOnlyQueue):
+            def pop(self, timeout: float = 0) -> MessageContract:
+                time.sleep(0.02)  # Or the wait could be over before it is cancelled
+                return super().pop(timeout)
+
+        queue = SlowQueue()
+        queue.push(Message(msg_type='test'))
+
+        async def cancel_with_the_message_on_its_way():
+            waiting = asyncio.create_task(queue.wait_pop(1))
+            await asyncio.sleep(0)  # The thread starts
+            time.sleep(0.1)  # It pops the message, but the event loop is busy and can't hand it over
+            waiting.cancel()
+            await asyncio.wait([waiting])
+            self.assertTrue(waiting.cancelled())
+
+        asyncio.run(cancel_with_the_message_on_its_way())
+
+        self.assertEqual('test', queue.pop().type)
+
+    def test_message_popped_while_the_event_loop_shuts_down_is_put_back(self):
+        queue = SyncOnlyQueue()
+
+        async def end_while_waiting():
+            waiting = asyncio.create_task(queue.wait_pop(1))
+            await asyncio.sleep(0.05)
+            threading.Timer(0.1, queue.push, args=(Message(msg_type='test'),)).start()
+            return waiting  # Cancelled by asyncio.run(), that then waits for the thread
+
+        asyncio.run(end_while_waiting())
+
+        self.assertEqual('test', queue.pop().type)
+
+    def test_message_that_cannot_be_put_back_is_logged(self):
+        class ReadOnlyQueue(SyncOnlyQueue):
+            def push(self, message: MessageContract) -> None:
+                raise ConnectionError('backend down')
+
+        queue = ReadOnlyQueue()
+
+        async def cancel_then_receive():
+            waiting = asyncio.create_task(queue.wait_pop(1))
+            await asyncio.sleep(0.05)
+            waiting.cancel()
+            await asyncio.wait([waiting])
+            queue.inner.push(Message(msg_type='test'))
+
+        with self.assertLogs('eric_sse', level='ERROR') as logs:
+            asyncio.run(cancel_then_receive())
+
+        self.assertIn('backend down', logs.output[0])
 
 
 class InMemoryQueueWakeUpRaceTestCase(IsolatedAsyncioTestCase):
