@@ -1,10 +1,14 @@
 import asyncio
+import threading
 from abc import ABC, abstractmethod
 from queue import SimpleQueue, Empty, Full
 from typing import Generic
 
+from eric_sse import get_logger
 from eric_sse.message import M, MIn, MOut
 from eric_sse.exception import NoMessagesException, RepositoryError
+
+logger = get_logger()
 
 
 class Queue(ABC, Generic[MIn, MOut]):
@@ -42,11 +46,42 @@ class Queue(ABC, Generic[MIn, MOut]):
         The default implementation runs :meth:`pop` with **timeout** in a worker thread, so it takes one thread
         per waiting call. Override it with a native async wait when possible.
 
+        Cancelling it doesn't stop that thread, that keeps waiting until **timeout**. If it gets a message, it puts it
+        back with :meth:`push`, so at the end of the queue. Override this method if :meth:`push` doesn't accept what
+        :meth:`pop` returns.
+
         :param timeout: Seconds to wait for a message.
 
         Raises a :class:`~eric_sse.exception.NoMessagesException` if no message arrives within **timeout**.
         """
-        return await asyncio.to_thread(self.pop, timeout)
+        lock = threading.Lock()  # Either the caller or the queue gets the message, whenever the cancellation comes
+        popped: list[MOut] = []
+        cancelled = False
+
+        def pop() -> MOut:
+            message = self.pop(timeout)
+            with lock:
+                if not cancelled:
+                    popped.append(message)
+                    return message
+            # Done by this thread, as the event loop may be closing
+            self.__put_back(message)
+            raise NoMessagesException
+
+        try:
+            return await asyncio.to_thread(pop)
+        except asyncio.CancelledError:
+            with lock:
+                cancelled = True
+            for message in popped:
+                self.__put_back(message)
+            raise
+
+    def __put_back(self, message: MOut) -> None:
+        try:
+            self.push(message)
+        except Exception as e:
+            logger.error(f'Message lost after a cancelled wait: {e!r}')
 
 
 def _resolve(waiter: asyncio.Future) -> None:

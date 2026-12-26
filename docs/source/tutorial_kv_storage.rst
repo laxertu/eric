@@ -23,6 +23,7 @@ need a ``persist()``.
 
 A queue only has to implement :meth:`~eric_sse.queues.Queue.pop` and :meth:`~eric_sse.queues.Queue.push`. The inherited
 :meth:`~eric_sse.queues.Queue.wait_pop` runs ``pop`` in a worker thread, so streams never block the event loop.
+A message that thread gets after the stream was cancelled is put back at the end of the queue.
 Override it if your backend can wait asynchronously.
 
 .. literalinclude:: ../../examples/tutorial_kv_storage.py

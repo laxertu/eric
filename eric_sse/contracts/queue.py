@@ -129,6 +129,19 @@ class QueueContract(ABC):
 
         self.assertEqual('later', (await channel.wait_next(connection.id, 1)).type)
 
+    async def test_message_dispatched_after_a_cancelled_wait_is_not_lost(self: 'QueueContract | IsolatedAsyncioTestCase'):
+        channel, connection = self._subscribe()
+        waiting = asyncio.create_task(channel.wait_next(connection.id, 1))
+        await asyncio.sleep(0.05)
+        waiting.cancel()  # As when a client disconnects
+        with self.assertRaises(asyncio.CancelledError):
+            await waiting
+
+        channel.dispatch(connection.id, Message(msg_type='later'))
+        await asyncio.sleep(0.05)  # Time for the abandoned wait, if it's still running, to take the message
+
+        self.assertEqual('later', (await channel.wait_next(connection.id, 2)).type)
+
     async def test_waiting_does_not_block_the_event_loop(self: 'QueueContract | IsolatedAsyncioTestCase'):
         channel, connection = self._subscribe()
         waiting = asyncio.create_task(channel.wait_next(connection.id, 2))
