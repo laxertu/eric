@@ -37,6 +37,13 @@ except Exception:
 `ack` and `nack` return `False` if the message isn’t in flight: unknown id, already acknowledged, or already put
 back in the queue because its visibility timeout expired. In the last case it will be delivered again.
 
+If the wrapped queue fails while a message is being put back, `nack` raises its error and the message stays in flight,
+so it can be put back later. A failure right after that can leave it both waiting and in flight, so it is delivered twice.
+
+`ack`, `nack` and `pop` calls on the same `ReliableQueue` instance can come from several threads, if the
+wrapped queue and the storage allow it. Instances sharing the same storage, e.g. in different processes, are not
+coordinated.
+
 **Handling redeliveries**
 
 As delivery is *at least once*, the same message can be handled twice, e.g. when a consumer handles it but fails before
@@ -84,5 +91,10 @@ queue = ReliableQueue(queue=my_durable_queue, visibility_timeout=30, in_flight=m
 ```
 
 It can be pickled if both can, so it can be persisted by a queue repository.
+
+There is one moment when a message can still be lost: if the process crashes after taking it from the queue and before
+storing it as in flight. The queue and the storage are independent, so both can’t change in a single step. If your
+application can’t accept it, write a [`Queue`](reference/entities.md#eric_sse.queues.Queue) that moves messages atomically in one backend, e.g.
+in a database transaction or with the Redis `LMOVE` command.
 
 See [Queue patterns](reference/queue_patterns.md) for the classes.

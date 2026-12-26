@@ -279,6 +279,10 @@ Waits for the next message without blocking the event loop.
 The default implementation runs [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) with **timeout** in a worker thread, so it takes one thread
 per waiting call. Override it with a native async wait when possible.
 
+Cancelling it doesn’t stop that thread, that keeps waiting until **timeout**. If it gets a message, it puts it
+back with [`push()`](#eric_sse.queue_patterns.ReliableQueue.push), so at the end of the queue. Override this method if [`push()`](#eric_sse.queue_patterns.ReliableQueue.push) doesn’t accept what
+[`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) returns.
+
 * **Parameters:**
   **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message.
 * **Return type:**
@@ -306,6 +310,7 @@ Returns False if it isn’t in flight: unknown, already acknowledged, or put bac
 Puts a popped message back in the queue at once.
 
 Returns False if it isn’t in flight: unknown, already acknowledged, or put back in the queue.
+Errors of the wrapped queue are raised, and the message stays in flight.
 
 * **Parameters:**
   **message_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))

@@ -346,6 +346,7 @@ document.write(`
 <h1>Error handling<a class="headerlink" href="#error-handling" title="Link to this heading">#</a></h1>
 <p>Errors raised by queues and listeners are passed to error handlers registered on the channel.
 Then the channel either re-raises them or, where it swallows them (e.g. a listener’s <code class="docutils literal notranslate"><span class="pre">on_message</span></code>, or a push during a broadcast), logs them.</p>
+<p>A handler that fails is logged too, and affects neither delivery nor the other handlers.</p>
 <p>Handlers are not persisted: register them on each channel, or once on a
 <a class="reference internal" href="reference/persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a>, that registers them on every channel it creates or loads.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">ListenerErrorHandler</span>

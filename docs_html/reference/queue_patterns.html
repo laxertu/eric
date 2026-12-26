@@ -687,6 +687,9 @@ It can be pickled if both can, so it can be persisted by a queue repository.</p>
 <dd><p>Waits for the next message without blocking the event loop.</p>
 <p>The default implementation runs <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with <strong>timeout</strong> in a worker thread, so it takes one thread
 per waiting call. Override it with a native async wait when possible.</p>
+<p>Cancelling it doesn’t stop that thread, that keeps waiting until <strong>timeout</strong>. If it gets a message, it puts it
+back with <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.push" title="eric_sse.queue_patterns.ReliableQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, so at the end of the queue. Override this method if <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.push" title="eric_sse.queue_patterns.ReliableQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> doesn’t accept what
+<a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message.</p>
@@ -717,7 +720,8 @@ per waiting call. Override it with a native async wait when possible.</p>
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.nack">
 <span class="sig-name descname"><span class="pre">nack</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.nack" title="Link to this definition">#</a></dt>
 <dd><p>Puts a popped message back in the queue at once.</p>
-<p>Returns False if it isn’t in flight: unknown, already acknowledged, or put back in the queue.</p>
+<p>Returns False if it isn’t in flight: unknown, already acknowledged, or put back in the queue.
+Errors of the wrapped queue are raised, and the message stays in flight.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>message_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>

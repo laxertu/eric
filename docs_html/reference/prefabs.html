@@ -590,6 +590,7 @@ yielded, so they are not lost.</p>
 <p>Listener for distributed applications.</p>
 <p>It dispatches through the channel it is registered to, see <a class="reference internal" href="#eric_sse.prefabs.SimpleDistributedApplicationListener.on_registered" title="eric_sse.prefabs.SimpleDistributedApplicationListener.on_registered"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_registered()</span></code></a>: any channel, including
 when listeners are created or loaded from persistence.</p>
+<p>It can be pickled if its actions can: use functions defined in a module, not lambdas or nested functions.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.prefabs.SimpleDistributedApplicationListener.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.prefabs.SimpleDistributedApplicationListener.__init__" title="Link to this definition">#</a></dt>
@@ -647,7 +648,8 @@ Receiving a message with one of these types will fire corresponding action.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.prefabs.SimpleDistributedApplicationListener.on_message">
 <span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.prefabs.SimpleDistributedApplicationListener.on_message" title="Link to this definition">#</a></dt>
-<dd><p>Executes action corresponding to message’s type</p>
+<dd><p>Executes action corresponding to message’s type. Messages without an action are ignored.</p>
+<p>Errors raised by the action are not handled here: the channel passes them to its listener error handlers.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>msg</strong> (<a class="reference internal" href="entities.html#eric_sse.message.SignedMessage" title="eric_sse.message.SignedMessage"><em>SignedMessage</em></a>)</p>

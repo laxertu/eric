@@ -2,6 +2,19 @@
 
 # Changelog
 
+3.1.1
+
+* FIX: SimpleDistributedApplicationListener no longer hides a KeyError raised by an action as “Unknown action”: it is logged as an error and passed to listener error handlers, like any other exception. Applications may see errors that were silent before
+* FIX: ReliableQueue no longer loses a message when the wrapped queue fails while putting it back, on nack() or after its visibility timeout: it stays in flight
+* FIX: the default Queue.wait_pop() no longer loses a message when it is cancelled, e.g. because a client disconnects: it is put back, at the end of the queue. It affected custom queues that don’t override it, also wrapped in a ReliableQueue
+* QueueContract checks that a cancelled wait loses no message: custom queues overriding wait_pop() may fail it
+* FIX: SocketServer no longer empties the queue of a client that left: the stream ends at the next message, the only one lost, and connections of ‘w’ streams are removed. A client that leaves is logged at INFO
+* FIX: SocketServer streams go at the pace of the client: messages wait in their queue instead of being buffered in memory without limit
+* FIX: SocketServer shutdown no longer hangs on Python 3.12+ when a client doesn’t read its stream
+* FIX: an error handler that raises no longer stops a broadcast, skips the other handlers, hides the original error or loses the popped message: its error is logged. Handlers can’t interrupt a dispatch by raising anymore. ChannelErrorHandlingContract checks it
+* FIX: SimpleDistributedApplicationListener can be persisted by storages that serialise values, e.g. with pickle: it no longer includes its channel, with all its connections. Its actions must be serialisable too
+* Docs: warning about the security of pickle in storages, how to persist listeners that keep live objects, and when a ReliableQueue can still lose a message
+
 3.1.0
 
 * FIX: SimpleDistributedApplicationListener.dispatch_to() keeps the message id, that was dropped when signing the message

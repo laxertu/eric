@@ -497,6 +497,9 @@ collect the keys first.</p></li>
 <a class="reference internal" href="reference/entities.html#eric_sse.queues.InMemoryQueue" title="eric_sse.queues.InMemoryQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryQueue</span></code></a> fails, as it can only live in memory. Give the builder a durable queue with
 <code class="docutils literal notranslate"><span class="pre">.queues(factory)</span></code>, that stores its messages itself, and test it with
 <a class="reference internal" href="reference/contracts.html#eric_sse.contracts.queue.QueueContract" title="eric_sse.contracts.queue.QueueContract"><code class="xref py py-class docutils literal notranslate"><span class="pre">QueueContract</span></code></a>. See the <code class="docutils literal notranslate"><span class="pre">SqliteQueue</span></code> of <a class="reference internal" href="tutorial_kv_storage.html"><span class="doc">Persistence with a custom KvStorage</span></a> for an example.</p></li>
+<li><p><strong>Listeners can’t be stored, or take too much space.</strong> A listener that keeps live objects, such as its channel or a
+database client, must leave them out when it’s serialised, e.g. in <code class="docutils literal notranslate"><span class="pre">__getstate__</span></code>, and get them again on load. For
+the channel, use <a class="reference internal" href="reference/entities.html#eric_sse.listener.MessageQueueListener.on_registered" title="eric_sse.listener.MessageQueueListener.on_registered"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_registered()</span></code></a>, that is called on load too.</p></li>
 </ul>
 </section>
 <section id="keep-it-in-your-suite">

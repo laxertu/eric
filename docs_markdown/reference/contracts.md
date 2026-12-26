@@ -266,6 +266,10 @@ Waits for the next message without blocking the event loop.
 The default implementation runs [`pop()`](#eric_sse.contracts.doubles.BrokenQueue.pop) with **timeout** in a worker thread, so it takes one thread
 per waiting call. Override it with a native async wait when possible.
 
+Cancelling it doesn’t stop that thread, that keeps waiting until **timeout**. If it gets a message, it puts it
+back with `push()`, so at the end of the queue. Override this method if `push()` doesn’t accept what
+[`pop()`](#eric_sse.contracts.doubles.BrokenQueue.pop) returns.
+
 * **Parameters:**
   **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message.
 * **Return type:**
