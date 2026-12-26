@@ -1,5 +1,9 @@
 Changelog
 =========
+3.1.1 (unreleased)
+
+* FIX: SimpleDistributedApplicationListener no longer hides a KeyError raised by an action as "Unknown action": it is logged as an error and passed to listener error handlers, like any other exception. Applications may see errors that were silent before
+
 3.1.0
 
 * FIX: SimpleDistributedApplicationListener.dispatch_to() keeps the message id, that was dropped when signing the message

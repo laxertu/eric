@@ -1,5 +1,6 @@
 from unittest import IsolatedAsyncioTestCase
 
+from eric_sse.contracts.doubles import RecordingListenerErrorHandler
 from eric_sse.message import MessageContract, Message
 from eric_sse.prefabs import SimpleDistributedApplicationChannel, SimpleDistributedApplicationListener, DataProcessingChannel
 
@@ -65,6 +66,44 @@ class SetActionTestCase(IsolatedAsyncioTestCase):
         for name in ('start', 'stop'):
             with self.assertRaises(KeyError):
                 listener.set_action(name, hello_response)
+
+
+class ActionErrorsTestCase(IsolatedAsyncioTestCase):
+
+    def setUp(self):
+        self.errors = RecordingListenerErrorHandler()
+        self.channel = SimpleDistributedApplicationChannel()
+        self.channel.add_listener_error_handler(self.errors)
+        self.listener = SimpleDistributedApplicationListener()
+        self.connection = self.channel.register_listener(self.listener)
+        self.listener.start()
+
+    def deliver(self, msg_type: str):
+        self.listener.dispatch_to(self.connection.id, Message(msg_type=msg_type, msg_payload={}))
+        self.channel.deliver_next(self.connection.id)
+
+    async def test_key_error_raised_by_an_action_reaches_error_handlers(self):
+        self.listener.set_action('order', lambda m: [Message(msg_type='ack', msg_payload=m.payload['order_id'])])
+
+        self.deliver('order')
+
+        self.assertEqual([('on_message', self.connection.id, 'order', "'order_id'")], self.errors.events)
+
+    async def test_key_error_raised_while_an_action_produces_responses_reaches_error_handlers(self):
+        def order_response(m: MessageContract):
+            yield Message(msg_type='ack', msg_payload=m.payload['order_id'])
+
+        self.listener.set_action('order', order_response)
+
+        self.deliver('order')
+
+        self.assertEqual([('on_message', self.connection.id, 'order', "'order_id'")], self.errors.events)
+
+    async def test_unknown_action_is_ignored(self):
+        self.deliver('unknown')
+
+        self.assertEqual([], self.errors.events)
+        self.assertTrue(self.listener.is_running())
 
 
 class DataProcessingChannelTestCase(IsolatedAsyncioTestCase):
