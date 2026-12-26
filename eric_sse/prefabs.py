@@ -231,19 +231,23 @@ class SimpleDistributedApplicationListener(MessageQueueListener[SignedMessage]):
         )
 
     def on_message(self, msg: SignedMessage) -> None:
-        """Executes action corresponding to message's type"""
-        try:
-            try:
-                self.__internal_actions[msg.type]()
-                return
-            except KeyError:
-                pass
+        """
+        Executes action corresponding to message's type. Messages without an action are ignored.
 
-            msgs = self.__actions[msg.type](msg)
-            for response in msgs:
-                self.dispatch_to(msg.sender_id, response)
-        except KeyError:
+        Errors raised by the action are not handled here: the channel passes them to its listener error handlers.
+        """
+        internal_action = self.__internal_actions.get(msg.type)
+        if internal_action is not None:
+            internal_action()
+            return
+
+        action = self.__actions.get(msg.type)
+        if action is None:
             logger.debug(f'Unknown action {msg.type}')
+            return
+
+        for response in action(msg):
+            self.dispatch_to(msg.sender_id, response)
 
 class SimpleDistributedApplicationChannel(SSEChannel[SignedMessage, SignedMessage]):
 
