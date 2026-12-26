@@ -214,15 +214,11 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
             self.__in_flight.upsert(popped.id, {'message': popped, 'deadline': deadline})
         return popped
 
-    def __release(self, message_id: str) -> ReliableMessage | None:
-        """Removes a message from in-flight ones and returns it, or None if it isn't in flight."""
-        with self.__lock:
-            try:
-                entry = self.__in_flight.fetch_one(message_id)
-            except ItemNotFound:
-                return None
-            self.__in_flight.delete(message_id)
-        return entry['message']
+    def __fetch_in_flight(self, message_id: str) -> ReliableMessage | None:
+        try:
+            return self.__in_flight.fetch_one(message_id)['message']
+        except ItemNotFound:
+            return None
 
     def ack(self, message_id: str) -> bool:
         """
@@ -230,18 +226,27 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
 
         Returns False if it isn't in flight: unknown, already acknowledged, or put back in the queue.
         """
-        return self.__release(message_id) is not None
+        with self.__lock:
+            if self.__fetch_in_flight(message_id) is None:
+                return False
+            self.__in_flight.delete(message_id)
+        return True
 
     def nack(self, message_id: str) -> bool:
         """
         Puts a popped message back in the queue at once.
 
         Returns False if it isn't in flight: unknown, already acknowledged, or put back in the queue.
+        Errors of the wrapped queue are raised, and the message stays in flight.
         """
-        message = self.__release(message_id)
-        if message is None:
-            return False
-        self.__queue.push(message)
+        with self.__lock:
+            message = self.__fetch_in_flight(message_id)
+            if message is None:
+                return False
+            # Pushed before deleting, so that a failure in between repeats the message instead of losing it. Under the
+            # lock, or a consumer popping it meanwhile would have its new in-flight entry deleted.
+            self.__queue.push(message)
+            self.__in_flight.delete(message_id)
         return True
 
     def requeue_expired(self) -> int:
