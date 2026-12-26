@@ -1,0 +1,32 @@
+# TODO
+
+From the design review of 3.1.0 (2026-12-26). Line numbers refer to that version. Items were reproduced with a script,
+unless marked *(read only)*. Each bug fix needs a regression test: the 3.1.0 suite passes with all of them present.
+The bugs to fix first were fixed in 3.1.1.
+
+## Other bugs
+
+- `SocketServer`: a client that leaves an idle stream is noticed only at the next message (needs a heartbeat).
+- `prefabs.py:129`: `process_queue()` blocks the event loop if the consumer stops early, and messages already popped are
+  lost. Pop at most `max_workers` messages at a time, and shut the executor down without blocking.
+- `clients.py:28`: `stream()` raises `ValueError` on lines over 64 KiB, and yields a final empty string.
+- `servers.py:145`: the socket client can't tell errors from results, e.g. `register()` on an unknown channel returns the
+  error text as a connection id. A response envelope changes the wire format: **breaking**, unless clients opt in.
+- `servers.py:206`: `SocketServer.main()` fails outside the main thread, leaving its socket file behind, and can't be
+  restarted after a shutdown. *(read only)* It also takes over the application's SIGINT / SIGTERM handlers.
+- `repository.py:48`: `InMemoryStorage({})` ignores the caller's dict (`items or {}`).
+- `exception.py:43`: `ItemNotFound` has an empty message when raised with `key=`.
+- `entities.py:388`: `get_connections()` returns a live view, so removing connections while looping raises `RuntimeError`.
+
+## Design (3.2.0)
+
+- **SSE `retry` defaults to 5 ms** (`prefabs.py:30`). It is the browser's reconnection delay, so clients could flood a
+  restarting server. Use about 3000, and fix the docs that call it "channel time out". Persisted channels keep their value.
+- **Pickle is the only persistence format shown**: consider optional `to_dict` / `from_dict` for messages and listeners.
+  The security warning was added in 3.1.1.
+- **No `py.typed`**: type checkers ignore the installed package's hints. Add it, and a type check in CI.
+- **Importing the library configures logging** (`__init__.py:5`): applications see lines twice. Attach a `NullHandler` only.
+- **Deleting a channel leaves its messages in durable queues**: add an optional `Queue.clear()`, called by
+  `KvQueueRepository.delete`.
+- **The default `wait_pop` takes one thread per idle stream**: with 200 idle streams on 16 threads, a message took 10.5 s.
+  Document the limit, and recommend a native `wait_pop`.
