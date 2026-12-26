@@ -1,6 +1,7 @@
 import asyncio
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase, TestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
@@ -9,8 +10,6 @@ from eric_sse.exception import InvalidChannelException, InvalidConnectionExcepti
 from eric_sse.message import Message
 from eric_sse.prefabs import SSEChannel
 from eric_sse.servers import SocketServer, ChannelContainer
-
-SOCKET_FILE_DESCRIPTOR_PATH = 'socketserver_e2e_test.sock'
 
 
 def create_channel() -> SSEChannel:
@@ -58,16 +57,20 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
     """Commands sent through a real socket, on channels built by a repository."""
 
     async def asyncSetUp(self):
+        # A socket per test, so that test runs can overlap
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.socket_path = str(Path(directory.name) / 'server.sock')
         self.channel = create_channel()
         self.server = await self._start_server(self.channel)
-        self.client = SocketClient(SOCKET_FILE_DESCRIPTOR_PATH)
+        self.client = SocketClient(self.socket_path)
 
     async def _start_server(self, *channels: SSEChannel, **kwargs) -> SocketServer:
         container = ChannelContainer()
         container.register_iterable(channels)
-        server = SocketServer(SOCKET_FILE_DESCRIPTOR_PATH, channels=container, **kwargs)
+        server = SocketServer(self.socket_path, channels=container, **kwargs)
         self.server_task = asyncio.create_task(server.main())
-        while not Path(SOCKET_FILE_DESCRIPTOR_PATH).exists():
+        while not Path(self.socket_path).exists():
             await asyncio.sleep(0)
         return server
 
@@ -178,7 +181,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
 
         await asyncio.wait_for(self.server.shutdown(), timeout=2)
 
-        self.assertFalse(Path(SOCKET_FILE_DESCRIPTOR_PATH).exists())
+        self.assertFalse(Path(self.socket_path).exists())
         await asyncio.wait_for(self.server_task, timeout=2)
 
     async def test_shutdown_ends_open_streams(self):
