@@ -24,6 +24,19 @@ class Scenario:
     listener_errors: RecordingListenerErrorHandler
 
 
+class BrokenErrorHandler(QueuingErrorHandler, ListenerErrorHandler):
+    """Fails on every error, e.g. because the service it sends alerts to is down."""
+
+    def handle_push_error(self, connection_id, msg, exception):
+        raise ValueError('handler failed')
+
+    def handle_pop_error(self, connection_id, exception):
+        raise ValueError('handler failed')
+
+    def handle_on_message_error(self, connection_id, msg, exception):
+        raise ValueError('handler failed')
+
+
 def subscribe(channel: AbstractChannel) -> Connection:
     connection = channel.add_connection()
     connection.listener.start()
@@ -220,6 +233,53 @@ class ChannelErrorHandlingContract(ABC):
             channel.dispatch(connection.id, Message(msg_type='test'))
 
         self.assertEqual(['first', 'second'], calls)
+
+    def _channel_with_a_broken_handler_first(self) -> tuple[AbstractChannel, RecordingQueuingErrorHandler, RecordingListenerErrorHandler]:
+        channel = self.create_builder().build().create(self.channel_data())
+        queuing_errors, listener_errors = RecordingQueuingErrorHandler(), RecordingListenerErrorHandler()
+        for handler in (BrokenErrorHandler(), queuing_errors):
+            channel.add_queuing_error_handler(handler)
+        for handler in (BrokenErrorHandler(), listener_errors):
+            channel.add_listener_error_handler(handler)
+        return channel, queuing_errors, listener_errors
+
+    async def test_failing_handler_does_not_stop_a_broadcast(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
+        channel, queuing_errors, _ = self._channel_with_a_broken_handler_first()
+        broken = Connection(listener=MessageQueueListener(), queue=BrokenQueue())
+        channel.register_connection(broken)
+        healthy = subscribe(channel)
+
+        with self.assertLogs('eric_sse', level='ERROR') as logs:
+            channel.broadcast(Message(msg_type='test'))
+
+        self.assertEqual('test', channel.deliver_next(healthy.id).type)
+        self.assertEqual([('push', broken.id, 'test', 'push failed')], queuing_errors.events)
+        self.assertIn('BrokenErrorHandler', '\n'.join(logs.output))
+        self.assertIn('handler failed', '\n'.join(logs.output))
+
+    async def test_failing_handler_does_not_hide_the_error_of_a_queue(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
+        channel, queuing_errors, _ = self._channel_with_a_broken_handler_first()
+        connection = Connection(listener=MessageQueueListener(), queue=BrokenQueue())
+        channel.register_connection(connection)
+        connection.listener.start()
+
+        with self.assertRaisesRegex(RuntimeError, 'push failed'):
+            channel.dispatch(connection.id, Message(msg_type='test'))
+        with self.assertRaisesRegex(RuntimeError, 'pop failed'):
+            channel.deliver_next(connection.id)
+
+        self.assertEqual(['push', 'pop'], [event[0] for event in queuing_errors.events])
+
+    async def test_failing_handler_does_not_lose_the_message_a_listener_fails_to_handle(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
+        channel, _, listener_errors = self._channel_with_a_broken_handler_first()
+        connection = channel.register_listener(BrokenListener())
+        connection.listener.start()
+        channel.dispatch(connection.id, Message(msg_type='first'))
+        channel.dispatch(connection.id, Message(msg_type='second'))
+
+        self.assertEqual('first', channel.deliver_next(connection.id).type)
+        self.assertEqual('second', (await channel.wait_next(connection.id, timeout=0.01)).type)
+        self.assertEqual(['first', 'second'], [event[2] for event in listener_errors.events])
 
     async def test_message_the_listener_fails_to_handle_is_reported_and_delivered(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         scenario = self._scenario(listeners=BrokenListener)

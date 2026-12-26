@@ -1,7 +1,7 @@
 import asyncio
 import traceback
 from abc import ABC, abstractmethod
-from typing import AsyncIterable, Any, Iterable, TypeVar, Generic
+from typing import AsyncIterable, Any, Callable, Iterable, TypeVar, Generic
 
 import eric_sse
 from eric_sse.exception import InvalidConnectionException, NoMessagesException, InvalidChannelException, \
@@ -15,6 +15,7 @@ from eric_sse.queues import Queue
 logger = eric_sse.get_logger()
 
 _Channel = TypeVar('_Channel', bound='AbstractChannel')
+_Handler = TypeVar('_Handler', QueuingErrorHandler, ListenerErrorHandler)
 
 MESSAGE_TYPE_CLOSED = '_eric_channel_closed'
 MESSAGE_TYPE_END_OF_STREAM = '_eric_channel_eof'
@@ -69,6 +70,7 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
     **Error handlers**: errors raised by queues and listeners are passed to the handlers registered with
     :meth:`add_queuing_error_handler` and :meth:`add_listener_error_handler`.
     Then they are either re-raised or, when the channel swallows them, logged.
+    An error raised by a handler is logged, and changes nothing else.
     Control flow exceptions, like :class:`~eric_sse.exception.NoMessagesException`, are neither logged nor handled.
 
     :param int stream_delay_seconds: Pause in seconds after each message delivered by :meth:`message_stream`. Can be used to limit its rate.
@@ -104,9 +106,19 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         logger.debug(''.join(traceback.format_exception(type(exception), exception, exception.__traceback__)))
         logger.error(exception)
 
+    def __call_handlers(self, handlers: list[_Handler], handle: Callable[[_Handler], None]) -> None:
+        """Calls every handler: one that fails must affect neither delivery nor the other ones."""
+        for handler in handlers:
+            try:
+                handle(handler)
+            except Exception as e:
+                logger.error(f'Error handler {type(handler).__name__} failed')
+                self.__log_error(e)
+
     def __on_pop_error(self, connection_id: str, exception: Exception) -> None:
-        for handler in self.__queuing_error_handlers:
-            handler.handle_pop_error(connection_id, exception)
+        self.__call_handlers(
+            self.__queuing_error_handlers, lambda handler: handler.handle_pop_error(connection_id, exception)
+        )
 
     def __notify_listener(self, connection: Connection, msg: MOut) -> None:
         try:
@@ -140,8 +152,10 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
     def _on_listener_error(self, connection_id: str, msg: MOut, exception: Exception) -> None:
         """Logs an error raised by a listener's ``on_message``, and passes it to error handlers."""
         self.__log_error(exception)
-        for handler in self.__listener_error_handlers:
-            handler.handle_on_message_error(connection_id, msg, exception)
+        self.__call_handlers(
+            self.__listener_error_handlers,
+            lambda handler: handler.handle_on_message_error(connection_id, msg, exception)
+        )
 
 
     @property
@@ -364,8 +378,10 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         try:
             connection.queue.push(to_push)
         except Exception as e:
-            for handler in self.__queuing_error_handlers:
-                handler.handle_push_error(connection.id, to_push, e)
+            self.__call_handlers(
+                self.__queuing_error_handlers,
+                lambda handler: handler.handle_push_error(connection.id, to_push, e)
+            )
             return e
         logger.debug(f"Dispatched {to_push} to {connection.id}")
         return None
