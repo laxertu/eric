@@ -1,11 +1,14 @@
+import pickle
 from unittest import IsolatedAsyncioTestCase
 
+from eric_sse.connection import Connection
 from eric_sse.contracts.doubles import RecordingListenerErrorHandler
 from eric_sse.message import MessageContract, Message
 from eric_sse.prefabs import SimpleDistributedApplicationChannel, SimpleDistributedApplicationListener, DataProcessingChannel
 
 
 from test.mock.listener import MessageQueueListenerMock
+from test.test_handlers import ListQueue, PicklingStorage
 
 
 def hello_response(m: MessageContract) -> list[Message]:
@@ -151,6 +154,44 @@ class ListenerChannelTestCase(IsolatedAsyncioTestCase):
         self.assertEqual(['hello', 'stop'], types)
         # Alice answered through the loaded channel
         self.assertEqual("hello_ack", loaded.get_connection(bob.id).queue.pop().type)
+
+
+class SerialisedListenerTestCase(IsolatedAsyncioTestCase):
+    """Listeners persisted by storages that serialise values, e.g. with pickle."""
+
+    async def test_loaded_listeners_keep_their_actions_and_answer_through_the_loaded_channel(self):
+        from eric_sse.builder import ChannelRepositoryBuilder
+        repository = (
+            ChannelRepositoryBuilder(SimpleDistributedApplicationChannel, PicklingStorage())
+            .listeners(SimpleDistributedApplicationListener)
+            .queues(lambda: ListQueue())  # The channel can't be pickled, as its factories can't
+            .build()
+        )
+        channel = repository.create({})
+        alice, bob = channel.add_connection(), channel.add_connection()
+        alice.listener.set_action('hello', hello_response)
+        alice.listener.start()
+
+        repository.persist(channel)
+        loaded = repository.load_one(channel.id)
+        loaded.get_connection(bob.id).listener.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hi'))
+        loaded.deliver_next(alice.id)
+
+        answer = loaded.get_connection(bob.id).queue.pop()
+        self.assertEqual(('hello_ack', 'hi!', alice.id), (answer.type, answer.payload, answer.sender_id))
+
+    async def test_serialised_listener_does_not_include_its_channel(self):
+        from eric_sse.exception import InvalidChannelException
+        channel = SimpleDistributedApplicationChannel()
+        listener = SimpleDistributedApplicationListener()
+        before = len(pickle.dumps(listener))
+        channel.register_connection(Connection(listener=listener, queue=ListQueue()))
+
+        serialised = pickle.dumps(listener)
+
+        self.assertEqual(before, len(serialised))
+        with self.assertRaises(InvalidChannelException):
+            pickle.loads(serialised).dispatch_to('receiver', Message(msg_type='hello'))
 
 
 class DistributedListenerOnAnyChannelTestCase(IsolatedAsyncioTestCase):
