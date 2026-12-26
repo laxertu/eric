@@ -3,6 +3,7 @@ import json
 import signal
 
 from asyncio import StreamReader, StreamWriter, start_unix_server
+from contextlib import aclosing
 from os import linesep
 from pathlib import Path
 from typing import AsyncIterable, Callable, Iterable
@@ -14,6 +15,10 @@ from eric_sse.exception import InvalidChannelException, InvalidMessageFormat
 from eric_sse.prefabs import SSEChannel
 
 logger = get_logger()
+
+
+class _ClientDisconnected(ConnectionError):
+    """Tells a client that left from a ConnectionError of the application, e.g. of a queue's backend."""
 
 
 class ChannelContainer:
@@ -132,25 +137,50 @@ class SocketServer:
         """
         Serves one client connection: runs its command, writes the responses and closes the connection.
         Tracked until it ends, so that shutdown can end open streams.
+
+        Streams go at the pace of the client: messages it isn't ready to receive wait in their queue. When the client
+        leaves, the stream ends at the next message, that is lost.
         """
         connection = asyncio.current_task()
         self.__connections.add(connection)
         try:
-            message_content = await reader.read()
-            async for response in self.handle_command(message_content.decode()):
-                writer.write(response.encode())
+            await self.__respond(reader, writer)
             writer.write_eof()
             await writer.drain()
+            writer.close()
+            await writer.wait_closed()
 
-        except Exception as e:
-            logger.error(e)
-            writer.write(repr(e).encode())
-            writer.write_eof()
-            await writer.drain()
+        except ConnectionError as e:
+            logger.info(f'Client disconnected: {e!r}')
+
+        except asyncio.CancelledError:
+            # On shutdown: close() would wait for a client that doesn't read
+            writer.transport.abort()
+            raise
 
         finally:
             writer.close()
             self.__connections.discard(connection)
+
+    async def __respond(self, reader: StreamReader, writer: StreamWriter) -> None:
+        message_content = await reader.read()
+        try:
+            async with aclosing(self.handle_command(message_content.decode())) as responses:
+                async for response in responses:
+                    await self.__send(writer, response)
+        except _ClientDisconnected:
+            raise
+        except Exception as e:
+            logger.error(e)
+            await self.__send(writer, repr(e))
+
+    @staticmethod
+    async def __send(writer: StreamWriter, response: str) -> None:
+        writer.write(response.encode())
+        try:
+            await writer.drain()  # Waits for a slow client, and fails if it left
+        except ConnectionError as e:
+            raise _ClientDisconnected(str(e)) from e
 
     async def handle_command(self, raw_command: str) -> AsyncIterable[str]:
         channel_id, verb, message, receiver_id = SocketServer.__parse(raw_command)

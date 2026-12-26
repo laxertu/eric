@@ -9,6 +9,7 @@ from eric_sse.clients import SocketClient
 from eric_sse.exception import InvalidChannelException, InvalidConnectionException, NoMessagesException
 from eric_sse.message import Message
 from eric_sse.prefabs import SSEChannel
+from eric_sse.queues import InMemoryQueue
 from eric_sse.servers import SocketServer, ChannelContainer
 
 
@@ -194,6 +195,81 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
 
         remaining = await asyncio.wait_for(self._drain(stream), timeout=2)
         self.assertEqual([], [line for line in remaining if line])
+
+    async def test_messages_stay_queued_after_the_client_of_a_stream_leaves(self):
+        connection = self.channel.add_connection()
+        self.channel.dispatch(connection.id, Message(msg_type='received'))
+        stream = self.client.stream(self.channel.id, connection.id)
+        await anext(stream)
+        await stream.aclose()
+
+        for i in range(5):
+            self.channel.dispatch(connection.id, Message(msg_type=str(i)))
+        await asyncio.sleep(0.1)
+
+        # The first one was on its way when the server noticed
+        self.assertEqual(['1', '2', '3', '4'], self._queued(connection))
+
+    async def test_connection_of_a_watching_client_is_removed_after_it_leaves(self):
+        reader, writer = await self._open_stream({'v': 'w', 'c': self.channel.id})
+        await asyncio.sleep(0.05)
+        self.assertEqual(1, len(list(self.channel.get_connections())))
+        writer.close()
+        await writer.wait_closed()
+
+        self.channel.broadcast(Message(msg_type='txt'))
+        await asyncio.sleep(0.1)
+
+        self.assertEqual([], list(self.channel.get_connections()))
+
+    async def test_messages_wait_in_the_queue_for_a_client_that_does_not_read(self):
+        connection, writer = await self._stream_without_reading(messages=200)
+
+        self.assertGreater(len(self._queued(connection)), 100)
+        writer.close()
+
+    async def test_shutdown_does_not_wait_for_a_client_that_does_not_read(self):
+        _, writer = await self._stream_without_reading(messages=200)
+
+        await asyncio.wait_for(self.server.shutdown(), timeout=2)
+
+        writer.close()
+
+    async def test_connection_error_of_a_queue_is_reported_to_the_client(self):
+        class UnreachableQueue(InMemoryQueue):
+            def push(self, message):
+                raise ConnectionError('backend down')
+
+        channel = ChannelRepositoryBuilder(SSEChannel).queues(UnreachableQueue).build().create({})
+        self.server.cc.register(channel)
+
+        response = await self.client.dispatch(channel.id, channel.add_connection().id, message_type='txt', payload={})
+
+        self.assertIn('backend down', response)
+
+    async def _open_stream(self, command: dict):
+        reader, writer = await asyncio.open_unix_connection(self.socket_path)
+        writer.write(json.dumps(command).encode())
+        writer.write_eof()
+        return reader, writer
+
+    async def _stream_without_reading(self, messages: int):
+        """10 MB for 200 messages: much more than sockets and streams buffer."""
+        connection = self.channel.add_connection()
+        for _ in range(messages):
+            self.channel.dispatch(connection.id, Message(msg_type='txt', msg_payload='x' * 50_000))
+        _, writer = await self._open_stream({'v': 'l', 'c': self.channel.id, 'r': connection.id})
+        await asyncio.sleep(0.3)
+        return connection, writer
+
+    @staticmethod
+    def _queued(connection) -> list[str]:
+        types = []
+        while True:
+            try:
+                types.append(connection.queue.pop().type)
+            except NoMessagesException:
+                return types
 
     @staticmethod
     async def _drain(stream) -> list[str]:
