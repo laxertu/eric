@@ -35,7 +35,11 @@ def connect(db_path: str) -> sqlite3.Connection:
 
 
 class SqliteStorage(KvStorage):
-    """Values are pickled, so any picklable object can be stored."""
+    """
+    Values are pickled, so any picklable object can be stored.
+
+    Loading a pickle can run any code: use it only if nobody else can write to the database.
+    """
 
     def __init__(self, db_path: str):
         self.__db_path = db_path

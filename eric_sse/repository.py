@@ -15,7 +15,12 @@ T = TypeVar('T')
 
 
 class KvStorage(ABC, Generic[T]):
-    """Represents a Key Value storage engine. Provides functionalities do load, persist and find by key prefix"""
+    """
+    Represents a Key Value storage engine. Provides functionalities do load, persist and find by key prefix
+
+    Values are Python objects: implementations choose how to serialise them. With ``pickle``, whoever can write to the
+    storage can run code in the application.
+    """
 
     @abstractmethod
     def fetch_by_prefix(self, prefix: str) -> Iterable[T]:
