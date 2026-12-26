@@ -4,6 +4,8 @@ Error handling
 Errors raised by queues and listeners are passed to error handlers registered on the channel.
 Then the channel either re-raises them or, where it swallows them (e.g. a listener's ``on_message``, or a push during a broadcast), logs them.
 
+A handler that fails is logged too, and affects neither delivery nor the other handlers.
+
 Handlers are not persisted: register them on each channel, or once on a
 :class:`~eric_sse.builder.ChannelRepositoryBuilder`, that registers them on every channel it creates or loads.
 

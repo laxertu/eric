@@ -147,6 +147,9 @@ Each test is a use case, and its name says what your part must do:
   [`InMemoryQueue`](reference/entities.md#eric_sse.queues.InMemoryQueue) fails, as it can only live in memory. Give the builder a durable queue with
   `.queues(factory)`, that stores its messages itself, and test it with
   [`QueueContract`](reference/contracts.md#eric_sse.contracts.queue.QueueContract). See the `SqliteQueue` of [Persistence with a custom KvStorage](tutorial_kv_storage.md) for an example.
+* **Listeners can’t be stored, or take too much space.** A listener that keeps live objects, such as its channel or a
+  database client, must leave them out when it’s serialised, e.g. in `__getstate__`, and get them again on load. For
+  the channel, use [`on_registered()`](reference/entities.md#eric_sse.listener.MessageQueueListener.on_registered), that is called on load too.
 
 <a id="keep-it-in-your-suite"></a>
 

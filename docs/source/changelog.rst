@@ -1,6 +1,6 @@
 Changelog
 =========
-3.1.1 (unreleased)
+3.1.1
 
 * FIX: SimpleDistributedApplicationListener no longer hides a KeyError raised by an action as "Unknown action": it is logged as an error and passed to listener error handlers, like any other exception. Applications may see errors that were silent before
 * FIX: ReliableQueue no longer loses a message when the wrapped queue fails while putting it back, on nack() or after its visibility timeout: it stays in flight

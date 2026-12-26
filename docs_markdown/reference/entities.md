@@ -162,6 +162,7 @@ They do nothing by default.
 **Error handlers**: errors raised by queues and listeners are passed to the handlers registered with
 [`add_queuing_error_handler()`](#eric_sse.entities.AbstractChannel.add_queuing_error_handler) and [`add_listener_error_handler()`](#eric_sse.entities.AbstractChannel.add_listener_error_handler).
 Then they are either re-raised or, when the channel swallows them, logged.
+An error raised by a handler is logged, and changes nothing else.
 Control flow exceptions, like [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException), are neither logged nor handled.
 
 * **Parameters:**
@@ -632,6 +633,10 @@ Waits for the next message without blocking the event loop.
 The default implementation runs [`pop()`](#eric_sse.queues.Queue.pop) with **timeout** in a worker thread, so it takes one thread
 per waiting call. Override it with a native async wait when possible.
 
+Cancelling it doesn’t stop that thread, that keeps waiting until **timeout**. If it gets a message, it puts it
+back with [`push()`](#eric_sse.queues.Queue.push), so at the end of the queue. Override this method if [`push()`](#eric_sse.queues.Queue.push) doesn’t accept what
+[`pop()`](#eric_sse.queues.Queue.pop) returns.
+
 * **Parameters:**
   **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message.
 * **Return type:**
@@ -689,6 +694,10 @@ Waits for the next message without blocking the event loop.
 
 The default implementation runs [`pop()`](#eric_sse.queues.InMemoryQueue.pop) with **timeout** in a worker thread, so it takes one thread
 per waiting call. Override it with a native async wait when possible.
+
+Cancelling it doesn’t stop that thread, that keeps waiting until **timeout**. If it gets a message, it puts it
+back with [`push()`](#eric_sse.queues.InMemoryQueue.push), so at the end of the queue. Override this method if [`push()`](#eric_sse.queues.InMemoryQueue.push) doesn’t accept what
+[`pop()`](#eric_sse.queues.InMemoryQueue.pop) returns.
 
 * **Parameters:**
   **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message.

@@ -331,6 +331,19 @@ document.write(`
                   
   <section id="changelog">
 <h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">#</a></h1>
+<p>3.1.1</p>
+<ul class="simple">
+<li><p>FIX: SimpleDistributedApplicationListener no longer hides a KeyError raised by an action as “Unknown action”: it is logged as an error and passed to listener error handlers, like any other exception. Applications may see errors that were silent before</p></li>
+<li><p>FIX: ReliableQueue no longer loses a message when the wrapped queue fails while putting it back, on nack() or after its visibility timeout: it stays in flight</p></li>
+<li><p>FIX: the default Queue.wait_pop() no longer loses a message when it is cancelled, e.g. because a client disconnects: it is put back, at the end of the queue. It affected custom queues that don’t override it, also wrapped in a ReliableQueue</p></li>
+<li><p>QueueContract checks that a cancelled wait loses no message: custom queues overriding wait_pop() may fail it</p></li>
+<li><p>FIX: SocketServer no longer empties the queue of a client that left: the stream ends at the next message, the only one lost, and connections of ‘w’ streams are removed. A client that leaves is logged at INFO</p></li>
+<li><p>FIX: SocketServer streams go at the pace of the client: messages wait in their queue instead of being buffered in memory without limit</p></li>
+<li><p>FIX: SocketServer shutdown no longer hangs on Python 3.12+ when a client doesn’t read its stream</p></li>
+<li><p>FIX: an error handler that raises no longer stops a broadcast, skips the other handlers, hides the original error or loses the popped message: its error is logged. Handlers can’t interrupt a dispatch by raising anymore. ChannelErrorHandlingContract checks it</p></li>
+<li><p>FIX: SimpleDistributedApplicationListener can be persisted by storages that serialise values, e.g. with pickle: it no longer includes its channel, with all its connections. Its actions must be serialisable too</p></li>
+<li><p>Docs: warning about the security of pickle in storages, how to persist listeners that keep live objects, and when a ReliableQueue can still lose a message</p></li>
+</ul>
 <p>3.1.0</p>
 <ul class="simple">
 <li><p>FIX: SimpleDistributedApplicationListener.dispatch_to() keeps the message id, that was dropped when signing the message</p></li>

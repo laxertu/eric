@@ -651,6 +651,9 @@ Not a <code class="docutils literal notranslate"><span class="pre">TestCase</spa
 <dd><p>Waits for the next message without blocking the event loop.</p>
 <p>The default implementation runs <a class="reference internal" href="#eric_sse.contracts.doubles.BrokenQueue.pop" title="eric_sse.contracts.doubles.BrokenQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with <strong>timeout</strong> in a worker thread, so it takes one thread
 per waiting call. Override it with a native async wait when possible.</p>
+<p>Cancelling it doesn’t stop that thread, that keeps waiting until <strong>timeout</strong>. If it gets a message, it puts it
+back with <code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code>, so at the end of the queue. Override this method if <code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code> doesn’t accept what
+<a class="reference internal" href="#eric_sse.contracts.doubles.BrokenQueue.pop" title="eric_sse.contracts.doubles.BrokenQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message.</p>

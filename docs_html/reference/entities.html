@@ -592,6 +592,7 @@ They do nothing by default.</p>
 <p><strong>Error handlers</strong>: errors raised by queues and listeners are passed to the handlers registered with
 <a class="reference internal" href="#eric_sse.entities.AbstractChannel.add_queuing_error_handler" title="eric_sse.entities.AbstractChannel.add_queuing_error_handler"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_queuing_error_handler()</span></code></a> and <a class="reference internal" href="#eric_sse.entities.AbstractChannel.add_listener_error_handler" title="eric_sse.entities.AbstractChannel.add_listener_error_handler"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_listener_error_handler()</span></code></a>.
 Then they are either re-raised or, when the channel swallows them, logged.
+An error raised by a handler is logged, and changes nothing else.
 Control flow exceptions, like <a class="reference internal" href="exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a>, are neither logged nor handled.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1144,6 +1145,9 @@ can wait for messages without blocking a thread, as <a class="reference internal
 <dd><p>Waits for the next message without blocking the event loop.</p>
 <p>The default implementation runs <a class="reference internal" href="#eric_sse.queues.Queue.pop" title="eric_sse.queues.Queue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with <strong>timeout</strong> in a worker thread, so it takes one thread
 per waiting call. Override it with a native async wait when possible.</p>
+<p>Cancelling it doesn’t stop that thread, that keeps waiting until <strong>timeout</strong>. If it gets a message, it puts it
+back with <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, so at the end of the queue. Override this method if <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> doesn’t accept what
+<a class="reference internal" href="#eric_sse.queues.Queue.pop" title="eric_sse.queues.Queue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message.</p>
@@ -1207,6 +1211,9 @@ in process, such as <a class="reference internal" href="persistence.html#eric_ss
 <dd><p>Waits for the next message without blocking the event loop.</p>
 <p>The default implementation runs <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.pop" title="eric_sse.queues.InMemoryQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with <strong>timeout</strong> in a worker thread, so it takes one thread
 per waiting call. Override it with a native async wait when possible.</p>
+<p>Cancelling it doesn’t stop that thread, that keeps waiting until <strong>timeout</strong>. If it gets a message, it puts it
+back with <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.push" title="eric_sse.queues.InMemoryQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, so at the end of the queue. Override this method if <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.push" title="eric_sse.queues.InMemoryQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> doesn’t accept what
+<a class="reference internal" href="#eric_sse.queues.InMemoryQueue.pop" title="eric_sse.queues.InMemoryQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message.</p>

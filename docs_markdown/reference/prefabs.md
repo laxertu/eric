@@ -186,6 +186,8 @@ Listener for distributed applications.
 It dispatches through the channel it is registered to, see [`on_registered()`](#eric_sse.prefabs.SimpleDistributedApplicationListener.on_registered): any channel, including
 when listeners are created or loaded from persistence.
 
+It can be pickled if its actions can: use functions defined in a module, not lambdas or nested functions.
+
 <a id="eric_sse.prefabs.SimpleDistributedApplicationListener.__init__"></a>
 
 #### \_\_init_\_()
@@ -233,7 +235,9 @@ Dispatches **msg** to connection **receiver_id**, signed with this listener’s 
 
 #### on_message(msg)
 
-Executes action corresponding to message’s type
+Executes action corresponding to message’s type. Messages without an action are ignored.
+
+Errors raised by the action are not handled here: the channel passes them to its listener error handlers.
 
 * **Parameters:**
   **msg** ([*SignedMessage*](entities.md#eric_sse.message.SignedMessage))

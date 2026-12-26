@@ -158,6 +158,9 @@ Bases: [`ABC`](https://docs.python.org/3/library/abc.html#abc.ABC), [`Generic`](
 
 Represents a Key Value storage engine. Provides functionalities do load, persist and find by key prefix
 
+Values are Python objects: implementations choose how to serialise them. With `pickle`, whoever can write to the
+storage can run code in the application.
+
 <a id="eric_sse.repository.KvStorage.fetch_by_prefix"></a>
 
 #### *abstract* fetch_by_prefix(prefix)
