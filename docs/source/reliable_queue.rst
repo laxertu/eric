@@ -36,6 +36,13 @@ Requeued messages go to the end of the queue.
 ``ack`` and ``nack`` return ``False`` if the message isn't in flight: unknown id, already acknowledged, or already put
 back in the queue because its visibility timeout expired. In the last case it will be delivered again.
 
+If the wrapped queue fails while a message is being put back, ``nack`` raises its error and the message stays in flight,
+so it can be put back later. A failure right after that can leave it both waiting and in flight, so it is delivered twice.
+
+``ack``, ``nack`` and ``pop`` calls on the same ``ReliableQueue`` instance can come from several threads, if the
+wrapped queue and the storage allow it. Instances sharing the same storage, e.g. in different processes, are not
+coordinated.
+
 **Handling redeliveries**
 
 As delivery is *at least once*, the same message can be handled twice, e.g. when a consumer handles it but fails before

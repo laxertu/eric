@@ -1,7 +1,8 @@
 import pickle
+import threading
 import time
 from typing import Any, Callable, Iterable
-from unittest import IsolatedAsyncioTestCase
+from unittest import IsolatedAsyncioTestCase, TestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.connection import Connection
@@ -214,3 +215,91 @@ class PickledReliableQueueTestCase(ReliableQueueContract, IsolatedAsyncioTestCas
 
     def channel_data(self) -> dict:
         return {}
+
+
+class UnreliableBackendQueue(InMemoryQueue):
+    """Fails to push while **down** is set, as a queue whose backend is unreachable."""
+    down = False
+
+    def push(self, message: MessageContract) -> None:
+        if self.down:
+            raise ConnectionError('backend down')
+        super().push(message)
+
+
+class UndeletableStorage(InMemoryStorage):
+    """Fails to delete: what remains is what a crash just before the deletion would leave."""
+    def delete(self, key: str):
+        raise ConnectionError('backend down')
+
+
+class QueueWithEagerConsumer(InMemoryQueue):
+    """Once **on_pushed** is set, runs it in another thread as soon as a message is pushed."""
+    on_pushed: Callable[[], None] | None = None
+    consumer: threading.Thread | None = None
+
+    def push(self, message: MessageContract) -> None:
+        super().push(message)
+        if self.on_pushed is not None:
+            self.consumer = threading.Thread(target=self.on_pushed)
+            self.consumer.start()
+            self.consumer.join(timeout=0.1)  # Time to go as far as it can before push() returns
+
+
+class RequeueFailuresTestCase(TestCase):
+    """A message being put back in the queue is never lost, whatever fails meanwhile."""
+
+    def test_rejected_message_stays_in_flight_if_it_cannot_be_put_back(self):
+        backend = UnreliableBackendQueue()
+        queue = ReliableQueue(backend)
+        queue.push(Message(msg_type='test'))
+        msg = queue.pop()
+
+        backend.down = True
+        with self.assertRaises(ConnectionError):
+            queue.nack(msg.id)
+        backend.down = False
+
+        self.assertEqual([msg.id], [m.id for m in queue.in_flight()])
+        self.assertTrue(queue.nack(msg.id))
+        self.assertEqual(msg.id, queue.pop().id)
+
+    def test_expired_messages_stay_in_flight_if_they_cannot_be_put_back(self):
+        backend = UnreliableBackendQueue()
+        queue = ReliableQueue(backend, visibility_timeout=0.01)
+        queue.push(Message(msg_type='first'))
+        queue.push(Message(msg_type='second'))
+        ids = {queue.pop().id, queue.pop().id}
+        time.sleep(0.02)
+
+        backend.down = True
+        with self.assertRaises(ConnectionError):
+            queue.requeue_expired()
+        backend.down = False
+
+        self.assertEqual(ids, {m.id for m in queue.in_flight()})
+        self.assertEqual(2, queue.requeue_expired())
+
+    def test_message_is_waiting_again_before_it_leaves_the_in_flight_storage(self):
+        queue = ReliableQueue(in_flight=UndeletableStorage())
+        queue.push(Message(msg_type='test'))
+        msg = queue.pop()
+
+        with self.assertRaises(ConnectionError):
+            queue.nack(msg.id)
+
+        self.assertEqual(msg.id, queue.pop().id)
+
+    def test_message_popped_while_being_put_back_is_in_flight_again(self):
+        inner = QueueWithEagerConsumer()
+        queue = ReliableQueue(inner)
+        queue.push(Message(msg_type='test'))
+        msg = queue.pop()
+        redelivered = []
+        inner.on_pushed = lambda: redelivered.append(queue.pop())
+
+        queue.nack(msg.id)
+        inner.consumer.join(timeout=2)
+
+        self.assertEqual([(msg.id, 2)], [(m.id, m.deliveries) for m in redelivered])
+        self.assertEqual([(msg.id, 2)], [(m.id, m.deliveries) for m in queue.in_flight()])
