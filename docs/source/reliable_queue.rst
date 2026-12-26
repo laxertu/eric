@@ -91,4 +91,9 @@ in-flight ones. Both default to in-memory implementations. With durable ones, un
 
 It can be pickled if both can, so it can be persisted by a queue repository.
 
+There is one moment when a message can still be lost: if the process crashes after taking it from the queue and before
+storing it as in flight. The queue and the storage are independent, so both can't change in a single step. If your
+application can't accept it, write a :class:`~eric_sse.queues.Queue` that moves messages atomically in one backend, e.g.
+in a database transaction or with the Redis ``LMOVE`` command.
+
 See :doc:`reference/queue_patterns` for the classes.

@@ -11,6 +11,7 @@ Changelog
 * FIX: SocketServer shutdown no longer hangs on Python 3.12+ when a client doesn't read its stream
 * FIX: an error handler that raises no longer stops a broadcast, skips the other handlers, hides the original error or loses the popped message: its error is logged. Handlers can't interrupt a dispatch by raising anymore. ChannelErrorHandlingContract checks it
 * FIX: SimpleDistributedApplicationListener can be persisted by storages that serialise values, e.g. with pickle: it no longer includes its channel, with all its connections. Its actions must be serialisable too
+* Docs: warning about the security of pickle in storages, how to persist listeners that keep live objects, and when a ReliableQueue can still lose a message
 
 3.1.0
 

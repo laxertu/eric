@@ -13,6 +13,12 @@ The persistence layer needs two pieces from you:
   identity should be saved. :class:`~eric_sse.queues.InMemoryQueue` can't be serialised at all, so it only works
   with storages that keep objects in process.
 
+.. warning::
+
+    Loading a pickle can run any code. Whoever can write to the database can run code in your application, so use
+    ``pickle`` only if nobody else can write to it: restrict its access, and don't share it with less trusted
+    applications. Otherwise serialise with a format that only holds data, such as JSON, converting your objects yourself.
+
 :class:`~eric_sse.builder.ChannelRepositoryBuilder` wires the rest. It gives channels, connections, listeners and
 queues their own key prefix in one storage, and returns a channel repository.
 
