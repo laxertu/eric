@@ -189,6 +189,8 @@ class SimpleDistributedApplicationListener(MessageQueueListener[SignedMessage]):
 
     It dispatches through the channel it is registered to, see :meth:`on_registered`: any channel, including
     when listeners are created or loaded from persistence.
+
+    It can be pickled if its actions can: use functions defined in a module, not lambdas or nested functions.
     """
 
     def __init__(self):
@@ -199,6 +201,12 @@ class SimpleDistributedApplicationListener(MessageQueueListener[SignedMessage]):
             'start': self.start,
             'stop': self.stop
         }
+
+    def __getstate__(self) -> dict:
+        # The channel would bring all its connections with it. on_registered() sets it again on load
+        state = self.__dict__.copy()
+        state['_SimpleDistributedApplicationListener__registration'] = None
+        return state
 
     def on_registered(self, channel: AbstractChannel[SignedMessage, SignedMessage], connection_id: str) -> None:
         """Keeps **channel**, to dispatch messages through it, and **connection_id**, to sign them."""

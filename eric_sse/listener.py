@@ -28,6 +28,9 @@ class MessageQueueListener(Generic[M]):
         :meth:`~eric_sse.entities.AbstractChannel.register_connection`. Also called when a channel is loaded from
         persistence. Does nothing by default: override it if the listener needs its channel or its address, e.g. to
         dispatch messages.
+
+        If your storage serialises listeners, leave **channel** out of what is serialised, e.g. in ``__getstate__``: it
+        would include all its connections, and this hook is called again on load.
         """
         pass
 
