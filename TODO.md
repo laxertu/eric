@@ -40,3 +40,12 @@ to migrate to anyio (evaluated on 2026-12-27: it would add the first runtime dep
 - Use `asyncio.TaskGroup` for new code that runs several tasks. Don't `yield` inside one: `process_queue()` is an async
   generator, so it can't just be wrapped in it.
 - Remove the `python = ">=3.11.5"` markers of the docs tools in `pyproject.toml`, if the new minimum version covers them.
+
+## Security alerts still open
+
+Dependabot alerts left after #66 (2026-12-27), all in the docs tools: users of the library are not affected.
+
+- **docutils, #73 (LaTeX writer) and #74 (image alt text in HTML)**: fixed in 0.23.1, that needs Sphinx 9.2 and so
+  Python 3.13 to build the docs. #73 can be dismissed as "vulnerable code is not used": no LaTeX docs are built.
+- **Pillow, #75 (`ImageMath`)**: no patched version yet. Update when there is one, or dismiss it for the same reason: no
+  docs tool uses `ImageMath`.
