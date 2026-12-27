@@ -39,3 +39,4 @@ to migrate to anyio (evaluated on 2026-12-27: it would add the first runtime dep
 - Use `asyncio.timeout` instead of `asyncio.wait_for` in `InMemoryQueue.wait_pop`.
 - Use `asyncio.TaskGroup` for new code that runs several tasks. Don't `yield` inside one: `process_queue()` is an async
   generator, so it can't just be wrapped in it.
+- Remove the `python = ">=3.11.5"` markers of the docs tools in `pyproject.toml`, if the new minimum version covers them.

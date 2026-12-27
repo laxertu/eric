@@ -34,7 +34,7 @@ Library users should be able to define theis own persistence layers and / or cha
 <!-- The exact commands to install, test, lint, build docs and package, e.g.:
 - Install: `poetry install --with test,doctools`
 - Tests: `./run_tests.sh`
-- Docs: `./update_docs.sh`
+- Docs: `./update_docs.sh` (needs Python 3.11.5+, the docs tools are not installed on 3.10)
 Include how to run a single test. -->
 
 - Tests: `./run_tests.sh`
