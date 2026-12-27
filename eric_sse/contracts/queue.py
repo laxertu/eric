@@ -169,3 +169,35 @@ class QueueContract(ABC):
         asyncio.get_running_loop().call_later(0.05, connection.listener.stop)
 
         self.assertEqual([], [event async for event in channel.message_stream(connection.id)])
+
+    def test_broadcasts_reach_every_queue_in_order(self: 'QueueContract | IsolatedAsyncioTestCase'):
+        channel, first = self._subscribe()
+        second = channel.add_connection()
+        second.listener.start()
+
+        channel.dispatch(second.id, Message(msg_type='before'))
+        channel.broadcast(Message(msg_type='one'))
+        channel.broadcast(Message(msg_type='two'))
+
+        self.assertEqual(['one', 'two'], [channel.deliver_next(first.id).type for _ in range(2)])
+        self.assertEqual(['before', 'one', 'two'], [channel.deliver_next(second.id).type for _ in range(3)])
+
+    async def test_async_dispatches_are_delivered_in_order(self: 'QueueContract | IsolatedAsyncioTestCase'):
+        channel, connection = self._subscribe()
+
+        await channel.dispatch_async(connection.id, Message(msg_type='first'))
+        channel.dispatch(connection.id, Message(msg_type='second'))
+        await channel.dispatch_async(connection.id, Message(msg_type='third'))
+
+        self.assertEqual(['first', 'second', 'third'], [channel.deliver_next(connection.id).type for _ in range(3)])
+
+    async def test_waiting_receives_a_message_dispatched_with_the_async_method(self: 'QueueContract | IsolatedAsyncioTestCase'):
+        channel, connection = self._subscribe()
+        waiting = asyncio.create_task(channel.wait_next(connection.id, 2))
+        await asyncio.sleep(0.05)
+        start = time.monotonic()
+
+        await channel.dispatch_async(connection.id, Message(msg_type='late'))
+
+        self.assertEqual('late', (await waiting).type)
+        self.assertLess(time.monotonic() - start, 1)  # Woken up by the message, not by the timeout

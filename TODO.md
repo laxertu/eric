@@ -16,7 +16,6 @@ The bugs to fix first were fixed in 3.1.1.
   restarted after a shutdown. *(read only)* It also takes over the application's SIGINT / SIGTERM handlers.
 - `repository.py:48`: `InMemoryStorage({})` ignores the caller's dict (`items or {}`).
 - `exception.py:43`: `ItemNotFound` has an empty message when raised with `key=`.
-- `entities.py:388`: `get_connections()` returns a live view, so removing connections while looping raises `RuntimeError`.
 
 ## Design (3.2.0)
 

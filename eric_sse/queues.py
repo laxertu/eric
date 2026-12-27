@@ -1,14 +1,19 @@
 import asyncio
+import contextvars
 import threading
 from abc import ABC, abstractmethod
+from concurrent.futures import ThreadPoolExecutor
 from queue import SimpleQueue, Empty, Full
-from typing import Generic
+from typing import Generic, Sequence
 
 from eric_sse import get_logger
 from eric_sse.message import M, MIn, MOut
 from eric_sse.exception import NoMessagesException, RepositoryError
 
 logger = get_logger()
+
+# Not the default executor of the event loop: idle streams can keep all its threads waiting, see Queue.wait_pop
+_push_executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix='eric-push')
 
 
 class Queue(ABC, Generic[MIn, MOut]):
@@ -38,6 +43,40 @@ class Queue(ABC, Generic[MIn, MOut]):
     @abstractmethod
     def push(self, message: MIn) -> None:
         ...
+
+    async def push_async(self, message: MIn) -> None:
+        """
+        Pushes a message without blocking the event loop.
+
+        The default implementation runs :meth:`push` in a worker thread. Override it with a native async push when
+        possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
+        them redefines :meth:`push`, it must redefine this method too.
+
+        If it is cancelled, the message may have been pushed or not.
+        """
+        run = contextvars.copy_context().run
+        await asyncio.get_running_loop().run_in_executor(_push_executor, run, self.push, message)
+
+    @classmethod
+    def push_to_many(cls, pushes: 'Sequence[tuple[Queue[MIn, MOut], MIn]]') -> list[Exception | None]:
+        """
+        Pushes each message to its queue, for backends that can do it in fewer calls, e.g. in a single round trip.
+
+        Queues that don't override it are pushed one by one. If a class does, broadcasts call it once with all the queues
+        of that class. Subclasses inherit the override: if one of them redefines :meth:`push`, it must
+        redefine this method too.
+
+        :param pushes: Pairs of queue and message. Queues are instances of this very class.
+        :return: The error of each push, in the same order, or None if it succeeded. An error must not stop the others.
+        """
+        errors: list[Exception | None] = []
+        for queue, message in pushes:
+            try:
+                queue.push(message)
+                errors.append(None)
+            except Exception as e:
+                errors.append(e)
+        return errors
 
     async def wait_pop(self, timeout: float) -> MOut:
         """
@@ -125,6 +164,9 @@ class InMemoryQueue(Queue[M, M]):
             except RuntimeError:
                 # Loop already closed
                 pass
+
+    async def push_async(self, message: M) -> None:
+        self.push(message)  # Nothing to wait for
 
     async def wait_pop(self, timeout: float) -> M:
         try:

@@ -183,3 +183,23 @@ class ChannelRepositoryContract(ABC):
         sut.delete('a')
 
         self.assertEqual([child_connection.id], [c.id for c in sut.load_one('a:b').get_connections()])
+
+    def test_connections_deleted_while_loading_their_channel_are_skipped(self: 'ChannelRepositoryContract | TestCase'):
+        # E.g. by another process sharing the storage, after the ids of the channel's connections have been read
+        sut = self.create_builder().build()
+        channel = self._create_channel(sut)
+        without_queue, without_listener, kept = [channel.add_connection() for _ in range(3)]
+        sut.persist(channel)
+        sut.connections_repository.queues_repository.delete(without_queue.id)
+        sut.connections_repository.listeners_repository.delete(without_listener.id)
+
+        self.assertEqual([kept.id], [connection.id for connection in sut.load_one(channel.id).get_connections()])
+
+    def test_ids_of_persisted_channels_are_returned(self: 'ChannelRepositoryContract | TestCase'):
+        sut = self.create_builder().build()
+        channels = [self._create_channel(sut) for _ in range(2)]
+        for channel in channels:
+            channel.add_connection()
+            sut.persist(channel)
+
+        self.assertCountEqual([channel.id for channel in channels], sut.load_ids())

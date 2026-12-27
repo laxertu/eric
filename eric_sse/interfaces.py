@@ -1,10 +1,24 @@
 from abc import ABC, abstractmethod
-from typing import Generic, Iterable, TypeVar
+from typing import Callable, Generic, Iterable, TypeVar
 
 from eric_sse.entities import AbstractChannel
 from eric_sse.connection import Connection, ConnectionsFactory, L, Q
+from eric_sse.exception import ItemNotFound
 
 C = TypeVar('C', bound=AbstractChannel)
+_T = TypeVar('_T')
+
+
+def load_each(load: Callable[[str], _T], keys: Iterable[str]) -> dict[str, _T]:
+    """What **load** returns for each key, by key, leaving out those that raise an ItemNotFound."""
+    found = {}
+    for key in keys:
+        try:
+            found[key] = load(key)
+        except ItemNotFound:
+            pass
+    return found
+
 
 class QueueRepositoryInterface(ABC, Generic[Q]):
     """Generic in the class of queues it creates, loads and persists."""
@@ -18,6 +32,13 @@ class QueueRepositoryInterface(ABC, Generic[Q]):
     def load(self, connection_id: str) -> Q:
         """Loads a queue given the connection id it belongs to."""
         pass
+
+    def load_many(self, connection_ids: Iterable[str]) -> dict[str, Q]:
+        """
+        Queues of the given connections, by connection id. Missing ones are left out.
+        Calls :meth:`load` for each one: override it if they can be loaded together.
+        """
+        return load_each(self.load, connection_ids)
 
     @abstractmethod
     def persist(self, connection_id: str, queue: Q):
@@ -41,6 +62,13 @@ class ListenerRepositoryInterface(ABC, Generic[L]):
     def load(self, connection_id: str) -> L:
         """Loads a listener given the connection id it belongs to."""
         pass
+
+    def load_many(self, connection_ids: Iterable[str]) -> dict[str, L]:
+        """
+        Listeners of the given connections, by connection id. Missing ones are left out.
+        Calls :meth:`load` for each one: override it if they can be loaded together.
+        """
+        return load_each(self.load, connection_ids)
 
     @abstractmethod
     def persist(self, connection_id: str, listener: L):
@@ -108,6 +136,10 @@ class ChannelRepositoryInterface(ABC, Generic[C]):
     def load_all(self) -> Iterable[C]:
         """Loads all channels"""
         pass
+
+    def load_ids(self) -> Iterable[str]:
+        """Ids of all channels. Loads the channels: override it if ids can be read alone."""
+        return [channel.id for channel in self.load_all()]
 
     @abstractmethod
     def load_one(self, channel_id: str) -> C:

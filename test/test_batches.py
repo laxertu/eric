@@ -1,0 +1,202 @@
+"""Storages and queues can work on many items at once: channels and repositories use it when they can."""
+from unittest import TestCase
+
+from eric_sse.builder import ChannelRepositoryBuilder
+from eric_sse.connection import Connection
+from eric_sse.contracts.doubles import RecordingQueuingErrorHandler
+from eric_sse.listener import MessageQueueListener
+from eric_sse.message import Message
+from eric_sse.prefabs import SSEChannel
+from eric_sse.queues import InMemoryQueue
+from eric_sse.repository import InMemoryStorage, KvListenerRepository, KvQueueRepository, PrefixedStorage
+
+
+class BatchStorage(InMemoryStorage):
+    """As a storage whose backend reads many keys in one call: counts the calls."""
+    def __init__(self):
+        super().__init__()
+        self.calls = 0
+
+    def fetch_one(self, key):
+        self.calls += 1
+        return super().fetch_one(key)
+
+    def fetch_by_prefix(self, prefix):
+        self.calls += 1
+        return super().fetch_by_prefix(prefix)
+
+    def fetch_many(self, keys):
+        self.calls += 1
+        return {key: self.items[key] for key in keys if key in self.items}
+
+
+class BatchQueue(InMemoryQueue):
+    """As a queue whose backend pushes to many queues in one call: records the size of each one."""
+    batches: list[int] = []
+
+    def __init__(self, fails: bool = False):
+        super().__init__()
+        self.fails = fails
+
+    @classmethod
+    def push_to_many(cls, pushes):
+        cls.batches.append(len(pushes))
+        return [RuntimeError('push failed') if queue.fails else queue.push(message) for queue, message in pushes]
+
+
+class BackendDownQueue(InMemoryQueue):
+    @classmethod
+    def push_to_many(cls, pushes):
+        raise RuntimeError('backend down')
+
+
+def connect(channel, queue) -> Connection:
+    connection = Connection(listener=MessageQueueListener(), queue=queue)
+    channel.register_connection(connection)
+    connection.listener.start()
+    return connection
+
+
+class LoadingAChannel(TestCase):
+
+    def test_storage_calls_do_not_grow_with_the_number_of_connections(self):
+        calls = []
+        for connections in (1, 50):
+            storage = BatchStorage()
+            repository = ChannelRepositoryBuilder(SSEChannel, storage).build()
+            channel = repository.create({})
+            for _ in range(connections):
+                channel.add_connection()
+            repository.persist(channel)
+            storage.calls = 0
+
+            self.assertEqual(connections, len(list(repository.load_one(channel.id).get_connections())))
+            calls.append(storage.calls)
+
+        self.assertEqual(calls[0], calls[1])
+
+    def test_reading_the_ids_of_channels_does_not_load_their_connections(self):
+        storage = BatchStorage()
+        repository = ChannelRepositoryBuilder(SSEChannel, storage).build()
+        for _ in range(3):
+            channel = repository.create({})
+            channel.add_connection()
+            repository.persist(channel)
+        storage.calls = 0
+
+        self.assertEqual(3, len(list(repository.load_ids())))
+        self.assertEqual(1, storage.calls)
+
+    def test_storages_read_many_values_leaving_out_missing_keys(self):
+        storage = InMemoryStorage()
+        prefixed = PrefixedStorage(storage, 'p:')
+        prefixed.upsert('a', 1)
+        prefixed.upsert('b', 2)
+
+        self.assertEqual({'a': 1, 'b': 2}, prefixed.fetch_many(['a', 'missing', 'b']))
+        self.assertEqual({'p:a': 1}, storage.fetch_many(['a', 'p:a']))
+
+    def test_subclasses_that_only_change_how_one_item_is_read_are_respected(self):
+        # Written before batches existed, e.g. to decrypt a value or to give a listener its database client
+        class Storage(PrefixedStorage):
+            def fetch_one(self, key):
+                return super().fetch_one(key) + ' changed'
+
+        class Listeners(KvListenerRepository):
+            def load(self, connection_id):
+                return super().load(connection_id) + ' changed'
+
+        class Queues(KvQueueRepository):
+            def load(self, connection_id):
+                return super().load(connection_id) + ' changed'
+
+        storage = InMemoryStorage({'p:a': 'value', 'a': 'value'})
+
+        self.assertEqual({'a': 'value changed'}, Storage(storage, 'p:').fetch_many(['a']))
+        self.assertEqual({'a': 'value changed'}, Listeners(storage).load_many(['a']))
+        self.assertEqual({'a': 'value changed'}, Queues(storage).load_many(['a']))
+
+
+class Broadcasting(TestCase):
+
+    def setUp(self):
+        BatchQueue.batches = []
+        self.errors = RecordingQueuingErrorHandler()
+        self.channel = SSEChannel()
+        self.channel.add_queuing_error_handler(self.errors)
+
+    def test_queues_of_the_same_class_are_pushed_together(self):
+        batched = [connect(self.channel, BatchQueue()) for _ in range(3)]
+        other = connect(self.channel, InMemoryQueue())
+
+        self.channel.broadcast(Message(msg_type='test'))
+
+        self.assertEqual([3], BatchQueue.batches)
+        for connection in [*batched, other]:
+            self.assertEqual('test', self.channel.deliver_next(connection.id).type)
+
+    def test_queues_that_can_not_batch_keep_the_order_of_hooks_and_pushes(self):
+        steps = []
+
+        class Queue(InMemoryQueue):
+            def push(self, message):
+                steps.append('push')
+                super().push(message)
+
+        class Channel(SSEChannel):
+            def before_dispatch(self, connection_id, msg):
+                steps.append('hook')
+                return msg
+
+        channel = Channel()
+        for _ in range(2):
+            connect(channel, Queue())
+
+        channel.broadcast(Message(msg_type='test'))
+
+        self.assertEqual(['hook', 'push', 'hook', 'push'], steps)
+
+    def test_only_the_queues_that_failed_are_reported(self):
+        healthy, broken = connect(self.channel, BatchQueue()), connect(self.channel, BatchQueue(fails=True))
+
+        self.channel.broadcast(Message(msg_type='test'))
+
+        self.assertEqual('test', self.channel.deliver_next(healthy.id).type)
+        self.assertEqual([('push', broken.id, 'test', 'push failed')], self.errors.events)
+
+    def test_a_batch_that_fails_as_a_whole_does_not_stop_the_others(self):
+        broken = connect(self.channel, BackendDownQueue())
+        healthy = connect(self.channel, InMemoryQueue())
+
+        self.channel.broadcast(Message(msg_type='test'))
+
+        self.assertEqual('test', self.channel.deliver_next(healthy.id).type)
+        self.assertEqual([('push', broken.id, 'test', 'backend down')], self.errors.events)
+
+    def test_messages_changed_or_dropped_by_the_hook_are_respected(self):
+        class PersonalChannel(SSEChannel):
+            def before_dispatch(self, connection_id, msg):
+                return None if connection_id == dropped.id else Message(msg.type, connection_id)
+
+        channel = PersonalChannel()
+        dropped, first, second = [connect(channel, BatchQueue()) for _ in range(3)]
+
+        channel.broadcast(Message(msg_type='test'))
+
+        self.assertEqual([2], BatchQueue.batches)
+        self.assertEqual([first.id, second.id], [channel.deliver_next(c.id).payload for c in (first, second)])
+
+    def test_a_hook_that_fails_does_not_lose_the_messages_already_accepted(self):
+        class FailingChannel(SSEChannel):
+            def before_dispatch(self, connection_id, msg):
+                if connection_id == refused.id:
+                    raise ValueError('refused')
+                return msg
+
+        channel = FailingChannel()
+        accepted, refused = [connect(channel, BatchQueue()) for _ in range(2)]
+
+        with self.assertRaises(ValueError):
+            channel.broadcast(Message(msg_type='test'))
+
+        self.assertEqual('test', channel.deliver_next(accepted.id).type)
