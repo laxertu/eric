@@ -1,5 +1,6 @@
 #!/bin/bash
 # shellcheck disable=SC2164
+set -e  # Stop at the first error: a failed build must not delete the generated docs
 
 #CURRENT_VERSION="$(poetry version --short)"
 #ARCHIVE_DIR="docs_archive/$CURRENT_VERSION"
