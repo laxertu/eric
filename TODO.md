@@ -30,3 +30,12 @@ The bugs to fix first were fixed in 3.1.1.
   `KvQueueRepository.delete`.
 - **The default `wait_pop` takes one thread per idle stream**: with 200 idle streams on 16 threads, a message took 10.5 s.
   Document the limit, and recommend a native `wait_pop`.
+
+## When Python 3.10 support is dropped
+
+3.10 reached end of life in October 2026. From 3.11 the standard library has structured concurrency, so there is no need
+to migrate to anyio (evaluated on 2026-12-27: it would add the first runtime dependency and break the `wait_pop` contract).
+
+- Use `asyncio.timeout` instead of `asyncio.wait_for` in `InMemoryQueue.wait_pop`.
+- Use `asyncio.TaskGroup` for new code that runs several tasks. Don't `yield` inside one: `process_queue()` is an async
+  generator, so it can't just be wrapped in it.
