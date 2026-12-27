@@ -4,7 +4,7 @@
 
 Documentation:
 
-* Update script: update_docs.sh
+* Update script: update_docs.sh. It needs Python 3.11.5 or later: on 3.10 the documentation tools are not installed
 
 Testing:
 

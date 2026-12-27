@@ -31,6 +31,8 @@ A queue only has to implement [`pop()`](reference/entities.md#eric_sse.queues.Qu
 [`wait_pop()`](reference/entities.md#eric_sse.queues.Queue.wait_pop) runs `pop` in a worker thread, so streams never block the event loop.
 A message that thread gets after the stream was cancelled is put back at the end of the queue.
 Override it if your backend can wait asynchronously.
+In the same way, [`push_async()`](reference/entities.md#eric_sse.queues.Queue.push_async) runs `push` in a thread, for
+[`dispatch_async()`](reference/entities.md#eric_sse.entities.AbstractChannel.dispatch_async).
 
 ```python
 """

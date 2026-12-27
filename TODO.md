@@ -17,7 +17,7 @@ The bugs to fix first were fixed in 3.1.1.
 - `repository.py:48`: `InMemoryStorage({})` ignores the caller's dict (`items or {}`).
 - `exception.py:43`: `ItemNotFound` has an empty message when raised with `key=`.
 
-## Design (3.2.0)
+## Design
 
 - **SSE `retry` defaults to 5 ms** (`prefabs.py:30`). It is the browser's reconnection delay, so clients could flood a
   restarting server. Use about 3000, and fix the docs that call it "channel time out". Persisted channels keep their value.

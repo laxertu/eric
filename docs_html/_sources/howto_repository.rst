@@ -117,6 +117,10 @@ Each test is a use case, and its name says what your part must do:
      - Persisting a channel deletes the connections removed from it, listeners and queues included.
    * - ``test_deleting_a_channel_deletes_all_its_connections``
      - Deleting a channel deletes its connections, listeners and queues too.
+   * - ``test_ids_of_persisted_channels_are_returned``
+     - The ids of persisted channels can be read alone.
+   * - ``test_connections_deleted_while_loading_their_channel_are_skipped``
+     - A connection whose listener or queue is missing doesn't prevent loading its channel.
    * - ``test_deleting_a_channel_twice_does_not_fail``
      - Deleting is idempotent.
    * - ``test_channels_whose_ids_share_a_prefix_do_not_mix``
