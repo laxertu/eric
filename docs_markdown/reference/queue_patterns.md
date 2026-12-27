@@ -256,6 +256,23 @@ Pushes **message**, wrapped in a [`ReliableMessage`](#eric_sse.queue_patterns.Re
 * **Return type:**
   None
 
+<a id="eric_sse.queue_patterns.ReliableQueue.push_async"></a>
+
+#### *async* push_async(message)
+
+Pushes a message without blocking the event loop.
+
+The default implementation runs [`push()`](#eric_sse.queue_patterns.ReliableQueue.push) in a worker thread. Override it with a native async push when
+possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
+them redefines [`push()`](#eric_sse.queue_patterns.ReliableQueue.push), it must redefine this method too.
+
+If it is cancelled, the message may have been pushed or not.
+
+* **Parameters:**
+  **message** ([*MessageContract*](entities.md#eric_sse.message.MessageContract))
+* **Return type:**
+  None
+
 <a id="eric_sse.queue_patterns.ReliableQueue.pop"></a>
 
 #### pop(timeout=0)

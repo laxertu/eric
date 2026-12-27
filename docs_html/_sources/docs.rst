@@ -74,6 +74,22 @@ There are three ways to consume a connection's messages:
 * :meth:`~eric_sse.prefabs.DataProcessingChannel.process_queue`: runs the listener on every queued message in parallel,
   in an executor, see :class:`~eric_sse.prefabs.DataProcessingChannel`.
 
+From async code
+---------------
+
+Waiting for messages is always async. Sending and persisting are plain methods, so with a remote backend, such as Redis,
+they block the event loop, and with it every other client, until the backend answers. In memory there is nothing to
+wait for: call them directly.
+
+With a remote backend:
+
+* to send to one connection, use :meth:`~eric_sse.entities.AbstractChannel.dispatch_async`;
+* run anything else in a thread, e.g. ``await asyncio.to_thread(channel.broadcast, message)``. If several of them can add,
+  remove or load connections of the same channel, use an executor with a single thread, so that they run one at a time.
+
+Hooks, error handlers and ``on_message`` are plain methods too, and usually run on the event loop: they must not wait for
+anything slow.
+
 Prefabs
 -------
 
@@ -106,10 +122,13 @@ Each part has its own extension point, so you only replace what you need:
        :meth:`~eric_sse.entities.AbstractChannel.on_stream_end`, :meth:`~eric_sse.entities.AbstractChannel.before_dispatch`,
        :meth:`~eric_sse.entities.AbstractChannel.on_error`. They do nothing by default
    * - Where messages wait, e.g. a durable backend
-     - Implement a :class:`~eric_sse.queues.Queue`: only :meth:`~eric_sse.queues.Queue.push` and :meth:`~eric_sse.queues.Queue.pop` are required
+     - Implement a :class:`~eric_sse.queues.Queue`: only :meth:`~eric_sse.queues.Queue.push` and :meth:`~eric_sse.queues.Queue.pop` are required.
+       With a remote backend, override :meth:`~eric_sse.queues.Queue.push_async` and :meth:`~eric_sse.queues.Queue.wait_pop`
+       to use no threads, and :meth:`~eric_sse.queues.Queue.push_to_many` to make broadcasts faster
    * - Where channels and connections are stored
      - Implement a :class:`~eric_sse.repository.KvStorage` and give it to a
-       :class:`~eric_sse.builder.ChannelRepositoryBuilder`, see :doc:`persistence`
+       :class:`~eric_sse.builder.ChannelRepositoryBuilder`, see :doc:`persistence`. Override
+       :meth:`~eric_sse.repository.KvStorage.fetch_many` if it can read many keys at once
    * - What happens when a queue or a listener fails
      - Register error handlers, see :doc:`error_handling`, or use the :doc:`dead_letter` and :doc:`reliable_queue`
        patterns

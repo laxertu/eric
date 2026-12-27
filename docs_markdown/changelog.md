@@ -2,6 +2,17 @@
 
 # Changelog
 
+3.2.0
+
+* Added AbstractChannel.dispatch_async() and Queue.push_async(), that don’t block the event loop while a message is pushed. Queues that only implement push() run it in a thread. InMemoryQueue needs no thread
+* Queues can push to many of them at once, e.g. in a single round trip: override Queue.push_to_many(), and broadcasts use it. For these queues, before_dispatch() is called for all the connections before the first push. Nothing changes for the others
+* Storages can read many keys at once: override KvStorage.fetch_many(), and loading a channel uses it. Listener and queue repositories have load_many()
+* Added load_ids() to channel repositories: ids of all channels, without loading their connections
+* Connections whose listener or queue is not stored, e.g. because another process is deleting them, are skipped with a warning when a channel is loaded. They made it fail before. ChannelRepositoryContract checks it
+* AbstractChannel.get_connections() returns a copy, so connections can be added and removed while looping over it
+* QueueContract, ChannelErrorHandlingContract and ChannelRepositoryContract check the new methods. Custom queues, storages, listeners and queues repositories pass with the defaults. A custom connections repository may fail the check about missing listeners and queues
+* Docs: which methods block, and how to use them from async code
+
 3.1.1
 
 * FIX: SimpleDistributedApplicationListener no longer hides a KeyError raised by an action as “Unknown action”: it is logged as an error and passed to listener error handlers, like any other exception. Applications may see errors that were silent before

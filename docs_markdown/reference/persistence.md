@@ -163,7 +163,7 @@ storage can run code in the application.
 
 <a id="eric_sse.repository.KvStorage.fetch_by_prefix"></a>
 
-#### *abstract* fetch_by_prefix(prefix)
+#### *abstractmethod* fetch_by_prefix(prefix)
 
 Search by KV prefix. An empty prefix returns all items.
 
@@ -176,7 +176,7 @@ Implementations must tolerate deletions of fetched keys while the result is bein
 
 <a id="eric_sse.repository.KvStorage.upsert"></a>
 
-#### *abstract* upsert(key, value)
+#### *abstractmethod* upsert(key, value)
 
 Updates or inserts a value given its corresponding key
 
@@ -186,7 +186,7 @@ Updates or inserts a value given its corresponding key
 
 <a id="eric_sse.repository.KvStorage.fetch_one"></a>
 
-#### *abstract* fetch_one(key)
+#### *abstractmethod* fetch_one(key)
 
 Return value correspondant to key
 
@@ -195,9 +195,23 @@ Return value correspondant to key
 * **Return type:**
   *T*
 
+<a id="eric_sse.repository.KvStorage.fetch_many"></a>
+
+#### fetch_many(keys)
+
+Values of the given keys, by key. Missing keys are left out.
+
+The default implementation calls [`fetch_one()`](#eric_sse.repository.KvStorage.fetch_one) for each key. Override it if the backend can read many keys in
+one call: loading a channel reads all its listeners and queues through it.
+
+* **Parameters:**
+  **keys** ([*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Return type:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), *T*]
+
 <a id="eric_sse.repository.KvStorage.delete"></a>
 
-#### *abstract* delete(key)
+#### *abstractmethod* delete(key)
 
 Idempotent deletion. Do not throw an error on invalid key
 
@@ -315,6 +329,20 @@ Return value correspondant to key
 * **Return type:**
   *T*
 
+<a id="eric_sse.repository.PrefixedStorage.fetch_many"></a>
+
+#### fetch_many(keys)
+
+Values of the given keys, by key. Missing keys are left out.
+
+The default implementation calls [`fetch_one()`](#eric_sse.repository.PrefixedStorage.fetch_one) for each key. Override it if the backend can read many keys in
+one call: loading a channel reads all its listeners and queues through it.
+
+* **Parameters:**
+  **keys** ([*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Return type:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), *T*]
+
 <a id="eric_sse.repository.PrefixedStorage.delete"></a>
 
 #### delete(key)
@@ -366,6 +394,18 @@ Loads a listener given the connection id it belongs to.
   **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
 * **Return type:**
   *L*
+
+<a id="eric_sse.repository.KvListenerRepository.load_many"></a>
+
+#### load_many(connection_ids)
+
+Listeners of the given connections, by connection id. Missing ones are left out.
+Calls [`load()`](#eric_sse.repository.KvListenerRepository.load) for each one: override it if they can be loaded together.
+
+* **Parameters:**
+  **connection_ids** ([*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Return type:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), *L*]
 
 <a id="eric_sse.repository.KvListenerRepository.persist"></a>
 
@@ -433,6 +473,18 @@ Loads a queue given the connection id it belongs to.
   **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
 * **Return type:**
   *Q*
+
+<a id="eric_sse.repository.KvQueueRepository.load_many"></a>
+
+#### load_many(connection_ids)
+
+Queues of the given connections, by connection id. Missing ones are left out.
+Calls [`load()`](#eric_sse.repository.KvQueueRepository.load) for each one: override it if they can be loaded together.
+
+* **Parameters:**
+  **connection_ids** ([*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Return type:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), *Q*]
 
 <a id="eric_sse.repository.KvQueueRepository.persist"></a>
 
@@ -508,6 +560,15 @@ Loads all channels
 
 * **Return type:**
   [*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable)[*C*]
+
+<a id="eric_sse.repository.ChannelRepository.load_ids"></a>
+
+#### load_ids()
+
+Ids of all channels, without loading their connections.
+
+* **Return type:**
+  [*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 <a id="eric_sse.repository.ChannelRepository.load_one"></a>
 
@@ -650,7 +711,7 @@ Generic in the class of queues it creates, loads and persists.
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.create"></a>
 
-#### *abstract* create()
+#### *abstractmethod* create()
 
 Creates a new queue. It is not persisted.
 
@@ -659,7 +720,7 @@ Creates a new queue. It is not persisted.
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.load"></a>
 
-#### *abstract* load(connection_id)
+#### *abstractmethod* load(connection_id)
 
 Loads a queue given the connection id it belongs to.
 
@@ -668,9 +729,21 @@ Loads a queue given the connection id it belongs to.
 * **Return type:**
   *Q*
 
+<a id="eric_sse.interfaces.QueueRepositoryInterface.load_many"></a>
+
+#### load_many(connection_ids)
+
+Queues of the given connections, by connection id. Missing ones are left out.
+Calls [`load()`](#eric_sse.interfaces.QueueRepositoryInterface.load) for each one: override it if they can be loaded together.
+
+* **Parameters:**
+  **connection_ids** ([*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Return type:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), *Q*]
+
 <a id="eric_sse.interfaces.QueueRepositoryInterface.persist"></a>
 
-#### *abstract* persist(connection_id, queue)
+#### *abstractmethod* persist(connection_id, queue)
 
 Persists queue and assign to connection.
 
@@ -680,7 +753,7 @@ Persists queue and assign to connection.
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.delete"></a>
 
-#### *abstract* delete(connection_id)
+#### *abstractmethod* delete(connection_id)
 
 Deletes a queue given the connection id it belongs to.
 
@@ -697,7 +770,7 @@ Generic in the class of listeners it creates, loads and persists.
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.create"></a>
 
-#### *abstract* create()
+#### *abstractmethod* create()
 
 Creates a new listener. It is not persisted.
 
@@ -706,7 +779,7 @@ Creates a new listener. It is not persisted.
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.load"></a>
 
-#### *abstract* load(connection_id)
+#### *abstractmethod* load(connection_id)
 
 Loads a listener given the connection id it belongs to.
 
@@ -715,9 +788,21 @@ Loads a listener given the connection id it belongs to.
 * **Return type:**
   *L*
 
+<a id="eric_sse.interfaces.ListenerRepositoryInterface.load_many"></a>
+
+#### load_many(connection_ids)
+
+Listeners of the given connections, by connection id. Missing ones are left out.
+Calls [`load()`](#eric_sse.interfaces.ListenerRepositoryInterface.load) for each one: override it if they can be loaded together.
+
+* **Parameters:**
+  **connection_ids** ([*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Return type:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), *L*]
+
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.persist"></a>
 
-#### *abstract* persist(connection_id, listener)
+#### *abstractmethod* persist(connection_id, listener)
 
 Persists listener and assign to connection.
 
@@ -727,7 +812,7 @@ Persists listener and assign to connection.
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.delete"></a>
 
-#### *abstract* delete(connection_id)
+#### *abstractmethod* delete(connection_id)
 
 Deleted a listener given the connection id it belongs to.
 
@@ -754,7 +839,7 @@ Channel repositories inject it as **connections_factory** into the channels they
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.load_ids"></a>
 
-#### *abstract* load_ids(channel_id)
+#### *abstractmethod* load_ids(channel_id)
 
 Ids of the connections managed by a given channel, without loading their listeners and queues.
 
@@ -765,7 +850,7 @@ Ids of the connections managed by a given channel, without loading their listene
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.load_all"></a>
 
-#### *abstract* load_all(channel_id)
+#### *abstractmethod* load_all(channel_id)
 
 Loads all connections managed by a given channel
 
@@ -776,7 +861,7 @@ Loads all connections managed by a given channel
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.load_one"></a>
 
-#### *abstract* load_one(channel_id, connection_id)
+#### *abstractmethod* load_one(channel_id, connection_id)
 
 Loads a connection given the connection and channel id it belongs to.
 
@@ -788,7 +873,7 @@ Loads a connection given the connection and channel id it belongs to.
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.persist"></a>
 
-#### *abstract* persist(channel_id, connection)
+#### *abstractmethod* persist(channel_id, connection)
 
 Persists a connection and assign it to a channel.
 
@@ -798,7 +883,7 @@ Persists a connection and assign it to a channel.
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.delete"></a>
 
-#### *abstract* delete(channel_id, connection_id)
+#### *abstractmethod* delete(channel_id, connection_id)
 
 Deletes a connection given the connection and channel id it belongs to.
 
@@ -822,16 +907,25 @@ Repository to be used to persist connections. It is also the connections factory
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.load_all"></a>
 
-#### *abstract* load_all()
+#### *abstractmethod* load_all()
 
 Loads all channels
 
 * **Return type:**
   [*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable)[*C*]
 
+<a id="eric_sse.interfaces.ChannelRepositoryInterface.load_ids"></a>
+
+#### load_ids()
+
+Ids of all channels. Loads the channels: override it if ids can be read alone.
+
+* **Return type:**
+  [*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.load_one"></a>
 
-#### *abstract* load_one(channel_id)
+#### *abstractmethod* load_one(channel_id)
 
 Loads a channel given its it
 
@@ -842,7 +936,7 @@ Loads a channel given its it
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.persist"></a>
 
-#### *abstract* persist(channel)
+#### *abstractmethod* persist(channel)
 
 Persists a channel
 
@@ -851,7 +945,7 @@ Persists a channel
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.delete"></a>
 
-#### *abstract* delete(channel_id)
+#### *abstractmethod* delete(channel_id)
 
 Deletes a channel given its it
 
@@ -860,7 +954,7 @@ Deletes a channel given its it
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.create"></a>
 
-#### *abstract* create(channel_data)
+#### *abstractmethod* create(channel_data)
 
 Creates a new channel and configures it depending on channel_data.
 

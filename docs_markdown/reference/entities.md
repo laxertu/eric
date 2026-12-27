@@ -271,7 +271,7 @@ Builds a channel from a [`to_dict()`](#eric_sse.entities.AbstractChannel.to_dict
 
 <a id="eric_sse.entities.AbstractChannel.adapt"></a>
 
-#### *abstract* adapt(msg)
+#### *abstractmethod* adapt(msg)
 
 Models output of channel streams
 
@@ -282,7 +282,7 @@ Models output of channel streams
 
 <a id="eric_sse.entities.AbstractChannel.adapt_error"></a>
 
-#### *abstract* adapt_error(exception)
+#### *abstractmethod* adapt_error(exception)
 
 Models errors in channel streams, see [`message_stream()`](#eric_sse.entities.AbstractChannel.message_stream).
 
@@ -475,9 +475,25 @@ Queue errors are re-raised after error handlers; listener errors are not, and th
 
 #### dispatch(connection_id, msg)
 
-Adds a message to the connection’s queue, unless [`before_dispatch()`](#eric_sse.entities.AbstractChannel.before_dispatch) drops it.
+Adds a message to the connection’s queue, unless [`before_dispatch()`](#eric_sse.entities.AbstractChannel.before_dispatch) drops it. From async code, use
+[`dispatch_async()`](#eric_sse.entities.AbstractChannel.dispatch_async) if the queue has a remote backend: this method blocks until the message is pushed.
 
 Queue errors are re-raised after error handlers.
+
+* **Parameters:**
+  * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  * **msg** ([*MIn*](#eric_sse.message.MIn))
+
+<a id="eric_sse.entities.AbstractChannel.dispatch_async"></a>
+
+#### *async* dispatch_async(connection_id, msg)
+
+As [`dispatch()`](#eric_sse.entities.AbstractChannel.dispatch), without blocking the event loop while the message is pushed. Hooks and error handlers run on it.
+
+Messages dispatched one after the other are kept in order, those dispatched at the same time may not. If it is
+cancelled, the message may have been pushed or not.
+
+A subclass that overrides [`dispatch()`](#eric_sse.entities.AbstractChannel.dispatch) must override this method too.
 
 * **Parameters:**
   * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
@@ -489,6 +505,9 @@ Queue errors are re-raised after error handlers.
 
 Enqueue a message to the connections registered when it starts. A queue error is logged, and doesn’t stop
 delivery to the other ones. Hooks and error handlers can remove connections meanwhile.
+
+Queues whose class overrides [`push_to_many()`](#eric_sse.queues.Queue.push_to_many) are pushed together at the end, after
+calling [`before_dispatch()`](#eric_sse.entities.AbstractChannel.before_dispatch) for all the connections.
 
 * **Parameters:**
   **msg** ([*MIn*](#eric_sse.message.MIn))
@@ -503,6 +522,15 @@ Raises an [`InvalidConnectionException`](exceptions.md#eric_sse.exception.Invali
   **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
 * **Return type:**
   [*Connection*](#eric_sse.connection.Connection)
+
+<a id="eric_sse.entities.AbstractChannel.get_connections"></a>
+
+#### get_connections()
+
+Current connections. Adding or removing connections doesn’t change what it returned.
+
+* **Return type:**
+  [*Iterable*](https://docs.python.org/3/library/typing.html#typing.Iterable)[[*Connection*](#eric_sse.connection.Connection)]
 
 <a id="eric_sse.entities.AbstractChannel.watch"></a>
 
@@ -552,7 +580,7 @@ Bases: [`ABC`](https://docs.python.org/3/library/abc.html#abc.ABC), [`Generic`](
 
 <a id="eric_sse.connection.ConnectionsFactory.create"></a>
 
-#### *abstract* create(listener=None)
+#### *abstractmethod* create(listener=None)
 
 Creates a connection
 
@@ -603,7 +631,7 @@ can wait for messages without blocking a thread, as [`InMemoryQueue`](#eric_sse.
 
 <a id="eric_sse.queues.Queue.pop"></a>
 
-#### *abstract* pop(timeout=0)
+#### *abstractmethod* pop(timeout=0)
 
 Next message from the queue.
 
@@ -617,12 +645,46 @@ Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesExce
 
 <a id="eric_sse.queues.Queue.push"></a>
 
-#### *abstract* push(message)
+#### *abstractmethod* push(message)
 
 * **Parameters:**
   **message** ([*MIn*](#eric_sse.message.MIn))
 * **Return type:**
   None
+
+<a id="eric_sse.queues.Queue.push_async"></a>
+
+#### *async* push_async(message)
+
+Pushes a message without blocking the event loop.
+
+The default implementation runs [`push()`](#eric_sse.queues.Queue.push) in a worker thread. Override it with a native async push when
+possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
+them redefines [`push()`](#eric_sse.queues.Queue.push), it must redefine this method too.
+
+If it is cancelled, the message may have been pushed or not.
+
+* **Parameters:**
+  **message** ([*MIn*](#eric_sse.message.MIn))
+* **Return type:**
+  None
+
+<a id="eric_sse.queues.Queue.push_to_many"></a>
+
+#### *classmethod* push_to_many(pushes)
+
+Pushes each message to its queue, for backends that can do it in fewer calls, e.g. in a single round trip.
+
+Queues that don’t override it are pushed one by one. If a class does, broadcasts call it once with all the queues
+of that class. Subclasses inherit the override: if one of them redefines [`push()`](#eric_sse.queues.Queue.push), it must
+redefine this method too.
+
+* **Parameters:**
+  **pushes** ([*Sequence*](https://docs.python.org/3/library/typing.html#typing.Sequence) *[*[*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*Queue*](#eric_sse.queues.Queue) *[*[*MIn*](#eric_sse.message.MIn) *,* [*MOut*](#eric_sse.message.MOut) *]* *,* [*MIn*](#eric_sse.message.MIn) *]* *]*) – Pairs of queue and message. Queues are instances of this very class.
+* **Returns:**
+  The error of each push, in the same order, or None if it succeeded. An error must not stop the others.
+* **Return type:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Exception](https://docs.python.org/3/builtins/exceptions.html#Exception) | None]
 
 <a id="eric_sse.queues.Queue.wait_pop"></a>
 
@@ -680,6 +742,23 @@ Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesExce
 <a id="eric_sse.queues.InMemoryQueue.push"></a>
 
 #### push(message)
+
+* **Parameters:**
+  **message** ([*M*](#eric_sse.message.M))
+* **Return type:**
+  None
+
+<a id="eric_sse.queues.InMemoryQueue.push_async"></a>
+
+#### *async* push_async(message)
+
+Pushes a message without blocking the event loop.
+
+The default implementation runs [`push()`](#eric_sse.queues.InMemoryQueue.push) in a worker thread. Override it with a native async push when
+possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
+them redefines [`push()`](#eric_sse.queues.InMemoryQueue.push), it must redefine this method too.
+
+If it is cancelled, the message may have been pushed or not.
 
 * **Parameters:**
   **message** ([*M*](#eric_sse.message.M))

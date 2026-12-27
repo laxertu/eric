@@ -61,7 +61,7 @@ Mean time per call, in seconds. 0 if there were no calls.
 
 Bases: [`Queue`](entities.md#eric_sse.queues.Queue)[[`MIn`](entities.md#eric_sse.message.MIn), [`MOut`](entities.md#eric_sse.message.MOut)]
 
-Wraps a queue and profiles its `push()`, [`pop()`](#eric_sse.profiling.ProfiledQueue.pop) and [`wait_pop()`](#eric_sse.profiling.ProfiledQueue.wait_pop).
+Wraps a queue and profiles its `push()`, [`pop()`](#eric_sse.profiling.ProfiledQueue.pop) and [`wait_pop()`](#eric_sse.profiling.ProfiledQueue.wait_pop). [`push_async()`](#eric_sse.profiling.ProfiledQueue.push_async) counts as a push.
 
 Times include waiting: a [`wait_pop()`](#eric_sse.profiling.ProfiledQueue.wait_pop) or a [`pop()`](#eric_sse.profiling.ProfiledQueue.pop) with a timeout lasts until a message arrives,
 or the timeout expires. Empty pops raising a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) are counted too.
@@ -83,6 +83,23 @@ or the timeout expires. Empty pops raising a [`NoMessagesException`](exceptions.
 #### *property* queue *: [Queue](entities.md#eric_sse.queues.Queue)[[MIn](entities.md#eric_sse.message.MIn), [MOut](entities.md#eric_sse.message.MOut)]*
 
 The profiled queue.
+
+<a id="eric_sse.profiling.ProfiledQueue.push_async"></a>
+
+#### *async* push_async(message)
+
+Pushes a message without blocking the event loop.
+
+The default implementation runs `push()` in a worker thread. Override it with a native async push when
+possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
+them redefines `push()`, it must redefine this method too.
+
+If it is cancelled, the message may have been pushed or not.
+
+* **Parameters:**
+  **message** ([*MIn*](entities.md#eric_sse.message.MIn))
+* **Return type:**
+  None
 
 <a id="eric_sse.profiling.ProfiledQueue.pop"></a>
 
