@@ -29,6 +29,18 @@ defined in interfaces.py.
 Library users should be able to define theis own persistence layers and / or channel listeners
 
 
+## Performance
+
+Performance is a critical requirement, in memory and with a remote backend such as Redis.
+
+- The number of backend calls of an operation must not grow with its connections or messages: design interfaces that
+  take many items.
+- Nothing that waits for a backend may block the event loop.
+- Don't make a common operation slower than in the last release without the maintainer's agreement. Measure before and
+  after, also in memory.
+
+Released code doesn't meet the first two yet, e.g. `broadcast` and loading a channel: don't take it as a model.
+
 ## Commands
 
 <!-- The exact commands to install, test, lint, build docs and package, e.g.:
