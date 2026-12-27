@@ -332,3 +332,12 @@ class ChannelErrorHandlingContract(ABC):
 
         self.assertEqual('test', loaded.deliver_next(connection.id).type)
         self.assertEqual([('on_message', connection.id, 'test', 'on_message failed')], scenario.listener_errors.events)
+
+    async def test_failed_async_push_is_reported_and_raised(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
+        scenario = self._scenario(queues=BrokenQueue)
+        connection = subscribe(scenario.channel)
+
+        with self.assertRaises(RuntimeError):
+            await scenario.channel.dispatch_async(connection.id, Message(msg_type='test'))
+
+        self.assertEqual([('push', connection.id, 'test', 'push failed')], scenario.queuing_errors.events)

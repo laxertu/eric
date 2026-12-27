@@ -22,6 +22,10 @@ MESSAGE_TYPE_END_OF_STREAM = '_eric_channel_eof'
 MESSAGE_TYPE_INTERNAL_ERROR = '_eric_error'
 
 
+def _can_batch(queue_class: type[Queue]) -> bool:
+    return queue_class.push_to_many.__func__ is not Queue.push_to_many.__func__
+
+
 class _ConnectionManager(Generic[MIn, MOut]):
     """Keeps the connections of a channel, by connection id"""
     def __init__(self, channel_id: str):
@@ -361,47 +365,107 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
 
     def dispatch(self, connection_id: str, msg: MIn):
         """
-        Adds a message to the connection's queue, unless :meth:`before_dispatch` drops it.
+        Adds a message to the connection's queue, unless :meth:`before_dispatch` drops it. From async code, use
+        :meth:`dispatch_async` if the queue has a remote backend: this method blocks until the message is pushed.
 
         Queue errors are re-raised after error handlers.
         """
-        push_error = self.__dispatch(self.get_connection(connection_id), msg)
-        if push_error is not None:
-            raise push_error
-
-    def __dispatch(self, connection: Connection, msg: MIn) -> Exception | None:
-        """Returns the push error, if any, after passing it to error handlers."""
-        to_push = self.before_dispatch(connection.id, msg)
+        connection = self.get_connection(connection_id)
+        to_push = self.__before_dispatch(connection, msg)
         if to_push is None:
-            logger.debug(f"Message dropped for {connection.id}")
-            return None
+            return
         try:
             connection.queue.push(to_push)
         except Exception as e:
-            self.__call_handlers(
-                self.__queuing_error_handlers,
-                lambda handler: handler.handle_push_error(connection.id, to_push, e)
-            )
-            return e
+            self.__on_push_error(connection.id, to_push, e)
+            raise
         logger.debug(f"Dispatched {to_push} to {connection.id}")
-        return None
+
+    async def dispatch_async(self, connection_id: str, msg: MIn):
+        """
+        As :meth:`dispatch`, without blocking the event loop while the message is pushed. Hooks and error handlers run on it.
+
+        Messages dispatched one after the other are kept in order, those dispatched at the same time may not. If it is
+        cancelled, the message may have been pushed or not.
+
+        A subclass that overrides :meth:`dispatch` must override this method too.
+        """
+        connection = self.get_connection(connection_id)
+        to_push = self.__before_dispatch(connection, msg)
+        if to_push is None:
+            return
+        try:
+            await connection.queue.push_async(to_push)
+        except Exception as e:
+            self.__on_push_error(connection.id, to_push, e)
+            raise
+        logger.debug(f"Dispatched {to_push} to {connection.id}")
+
+    def __before_dispatch(self, connection: Connection, msg: MIn) -> MIn | None:
+        to_push = self.before_dispatch(connection.id, msg)
+        if to_push is None:
+            logger.debug(f"Message dropped for {connection.id}")
+        return to_push
+
+    def __on_push_error(self, connection_id: str, msg: MIn, exception: Exception) -> None:
+        self.__call_handlers(
+            self.__queuing_error_handlers, lambda handler: handler.handle_push_error(connection_id, msg, exception)
+        )
 
     def broadcast(self, msg: MIn):
         """
         Enqueue a message to the connections registered when it starts. A queue error is logged, and doesn't stop
         delivery to the other ones. Hooks and error handlers can remove connections meanwhile.
+
+        Queues whose class overrides :meth:`~eric_sse.queues.Queue.push_to_many` are pushed together at the end, after
+        calling :meth:`before_dispatch` for all the connections.
         """
-        for connection in list(self.__connection_manager.get_connections()):
-            push_error = self.__dispatch(connection, msg=msg)
-            if push_error is not None:
-                self.__log_error(push_error)
+        batches: dict[type[Queue], list[tuple[Connection, MIn]]] = {}
+        queue_class = batch = None
+        try:
+            for connection in list(self.__connection_manager.get_connections()):
+                to_push = self.__before_dispatch(connection, msg)
+                if to_push is None:
+                    continue
+                if type(connection.queue) is not queue_class:  # Usually all the queues are of the same class
+                    queue_class = type(connection.queue)
+                    batch = batches.setdefault(queue_class, []) if _can_batch(queue_class) else None
+                if batch is not None:
+                    batch.append((connection, to_push))
+                    continue
+                try:
+                    connection.queue.push(to_push)
+                except Exception as e:
+                    self.__on_broadcast_error(connection.id, to_push, e)
+                else:
+                    logger.debug(f"Dispatched {to_push} to {connection.id}")
+        finally:
+            # Also if the hook fails: the connections it accepted get their message
+            for queue_class, batch in batches.items():
+                self.__push_to_many(queue_class, batch)
+
+    def __on_broadcast_error(self, connection_id: str, msg: MIn, exception: Exception) -> None:
+        self.__on_push_error(connection_id, msg, exception)
+        self.__log_error(exception)
+
+    def __push_to_many(self, queue_class: type[Queue], pushes: list[tuple[Connection, MIn]]) -> None:
+        try:
+            errors = queue_class.push_to_many([(connection.queue, msg) for connection, msg in pushes])
+        except Exception as e:
+            errors = [e] * len(pushes)
+        for (connection, msg), error in zip(pushes, errors):
+            if error is None:
+                logger.debug(f"Dispatched {msg} to {connection.id}")
+            else:
+                self.__on_broadcast_error(connection.id, msg, error)
 
     def get_connection(self, connection_id: str) -> Connection:
         """Raises an :class:`~eric_sse.exception.InvalidConnectionException` if the channel has no such connection."""
         return self.__connection_manager.get_connection(connection_id)
 
     def get_connections(self) -> Iterable[Connection]:
-        return self.__connection_manager.get_connections()
+        """Current connections. Adding or removing connections doesn't change what it returned."""
+        return list(self.__connection_manager.get_connections())
 
     async def watch(self) -> AsyncIterable[Any]:
         """

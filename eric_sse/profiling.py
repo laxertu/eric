@@ -62,7 +62,7 @@ class CallStats:
 
 class ProfiledQueue(Queue[MIn, MOut]):
     """
-    Wraps a queue and profiles its :meth:`push`, :meth:`pop` and :meth:`wait_pop`.
+    Wraps a queue and profiles its :meth:`push`, :meth:`pop` and :meth:`wait_pop`. :meth:`push_async` counts as a push.
 
     Times include waiting: a :meth:`wait_pop` or a :meth:`pop` with a timeout lasts until a message arrives,
     or the timeout expires. Empty pops raising a :class:`~eric_sse.exception.NoMessagesException` are counted too.
@@ -97,6 +97,13 @@ class ProfiledQueue(Queue[MIn, MOut]):
         start = time.perf_counter()
         try:
             self.__queue.push(message)
+        finally:
+            self.__push_stats.record(time.perf_counter() - start)
+
+    async def push_async(self, message: MIn) -> None:
+        start = time.perf_counter()
+        try:
+            await self.__queue.push_async(message)
         finally:
             self.__push_stats.record(time.perf_counter() - start)
 

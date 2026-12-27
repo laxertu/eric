@@ -199,6 +199,9 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
         """Pushes **message**, wrapped in a :class:`ReliableMessage` with a new id."""
         self.__queue.push(ReliableMessage(eric_sse.generate_uuid(), message))
 
+    async def push_async(self, message: MessageContract) -> None:
+        await self.__queue.push_async(ReliableMessage(eric_sse.generate_uuid(), message))
+
     def pop(self, timeout: float = 0) -> ReliableMessage:
         self.requeue_expired()
         return self.__take(self.__queue.pop(timeout))

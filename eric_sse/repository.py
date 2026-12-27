@@ -2,14 +2,17 @@ from typing import Iterable, Generic, TypeVar, Callable
 from abc import ABC, abstractmethod
 from urllib.parse import quote
 
+from eric_sse import get_logger
 from eric_sse.connection import Connection, L, Q
 from eric_sse.entities import AbstractChannel
 from eric_sse.exception import ItemNotFound
 from eric_sse.handlers import QueuingErrorHandler, ListenerErrorHandler
 from eric_sse.listener import MessageQueueListener
 from eric_sse.queues import InMemoryQueue
-from eric_sse.interfaces import C, ChannelRepositoryInterface, ConnectionRepositoryInterface, ListenerRepositoryInterface, \
-    QueueRepositoryInterface
+from eric_sse.interfaces import C, ChannelRepositoryInterface, ConnectionRepositoryInterface, \
+    ListenerRepositoryInterface, QueueRepositoryInterface, load_each
+
+logger = get_logger()
 
 T = TypeVar('T')
 
@@ -40,6 +43,15 @@ class KvStorage(ABC, Generic[T]):
     def fetch_one(self, key: str) -> T:
         """Return value correspondant to key"""
         pass
+
+    def fetch_many(self, keys: Iterable[str]) -> dict[str, T]:
+        """
+        Values of the given keys, by key. Missing keys are left out.
+
+        The default implementation calls :meth:`fetch_one` for each key. Override it if the backend can read many keys in
+        one call: loading a channel reads all its listeners and queues through it.
+        """
+        return load_each(self.fetch_one, keys)
 
     @abstractmethod
     def delete(self, key: str):
@@ -91,6 +103,12 @@ class PrefixedStorage(KvStorage[T]):
     def fetch_one(self, key: str) -> T:
         return self.__storage.fetch_one(f'{self.__prefix}{key}')
 
+    def fetch_many(self, keys: Iterable[str]) -> dict[str, T]:
+        if type(self).fetch_one is not PrefixedStorage.fetch_one:
+            return super().fetch_many(keys)  # A subclass changes how values are read
+        found = self.__storage.fetch_many([f'{self.__prefix}{key}' for key in keys])
+        return {key.removeprefix(self.__prefix): value for key, value in found.items()}
+
     def delete(self, key: str):
         self.__storage.delete(f'{self.__prefix}{key}')
 
@@ -114,6 +132,11 @@ class KvListenerRepository(ListenerRepositoryInterface[L]):
 
     def load(self, connection_id: str) -> L:
         return self.__storage.fetch_one(connection_id)
+
+    def load_many(self, connection_ids: Iterable[str]) -> dict[str, L]:
+        if type(self).load is not KvListenerRepository.load:
+            return super().load_many(connection_ids)  # A subclass changes how they are loaded
+        return self.__storage.fetch_many(connection_ids)
 
     def persist(self, connection_id: str, listener: L):
         self.__storage.upsert(connection_id, listener)
@@ -146,6 +169,11 @@ class KvQueueRepository(QueueRepositoryInterface[Q]):
 
     def load(self, connection_id: str) -> Q:
         return self.__storage.fetch_one(connection_id)
+
+    def load_many(self, connection_ids: Iterable[str]) -> dict[str, Q]:
+        if type(self).load is not KvQueueRepository.load:
+            return super().load_many(connection_ids)  # A subclass changes how they are loaded
+        return self.__storage.fetch_many(connection_ids)
 
     def persist(self, connection_id: str, queue: Q):
         self.__storage.upsert(connection_id, queue)
@@ -212,6 +240,11 @@ class ChannelRepository(ChannelRepositoryInterface[C]):
     def load_all(self) -> Iterable[C]:
         for channel_data in self.__storage.fetch_by_prefix(''):
             yield self._setup_channel(self.create(channel_data))
+
+    def load_ids(self) -> Iterable[str]:
+        """Ids of all channels, without loading their connections."""
+        for channel_data in self.__storage.fetch_by_prefix(''):
+            yield self.create(channel_data).id
 
     def load_one(self, channel_id: str) -> C:
         return self._setup_channel(self.create(self.__storage.fetch_one(channel_id)))
@@ -286,9 +319,15 @@ class ConnectionRepository(ConnectionRepositoryInterface):
             yield connection_data['id']
 
     def load_all(self, channel_id: str) -> Iterable[Connection]:
-        for connection_id in self.load_ids(channel_id):
-            yield self._load_connection(connection_id)
-
+        connection_ids = list(self.load_ids(channel_id))
+        listeners = self.__listeners_repository.load_many(connection_ids)
+        queues = self.__queues_repository.load_many(connection_ids)
+        for connection_id in connection_ids:
+            if connection_id in listeners and connection_id in queues:
+                yield Connection(listeners[connection_id], queues[connection_id], connection_id)
+            else:
+                # Deleted by another process since its id was read, or its data is damaged
+                logger.warning(f'Connection {connection_id} skipped: its listener or queue is not stored')
 
     def load_one(self, channel_id: str, connection_id: str) -> Connection:
         return self._load_connection(self.__storage.fetch_one(f'{self._channel_prefix(channel_id)}{connection_id}')['id'])
