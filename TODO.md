@@ -4,6 +4,20 @@ From the design review of 3.1.0 (2026-12-26). Line numbers refer to that version
 unless marked *(read only)*. Each bug fix needs a regression test: the 3.1.0 suite passes with all of them present.
 The bugs to fix first were fixed in 3.1.1.
 
+## Version 4.0.0
+
+Found while making `dispatch`, `broadcast` and `on_message` async (2026-12-31).
+
+- **`process_queue()` yields nothing until the queue is empty**: if a producer never stops, results may never arrive.
+  Popping at most `max_workers` messages at a time solves it, together with the `process_queue()` bug below. Planned for
+  the next step of 4.0.0. *(read only)*
+- **A message is lost if its stream is cancelled during `on_message`**, e.g. because the client left, unless its queue is
+  a `ReliableQueue`. Before 4.0.0 `on_message` couldn't be interrupted. Documented in `wait_next` and tested: decide
+  whether that is enough.
+- **`MessageQueueListener.processor()` puts a data processing detail in the base listener**. It is there so that
+  `ProfiledListener` can wrap a `DataProcessingListener`. Accepted for now: look for a simpler way if more wrappers or
+  kinds of listener appear.
+
 ## Other bugs
 
 - `SocketServer`: a client that leaves an idle stream is noticed only at the next message (needs a heartbeat).
