@@ -1,0 +1,174 @@
+"""Repository operations wait for the storage, so they can overlap: those on the same channel take turns."""
+import asyncio
+import gc
+from unittest import IsolatedAsyncioTestCase, TestCase
+
+from eric_sse.builder import ChannelRepositoryBuilder
+from eric_sse.exception import ItemNotFound
+from eric_sse.prefabs import SSEChannel
+from eric_sse.repository import ChannelRepository, InMemoryStorage
+
+
+class UnevenStorage(InMemoryStorage):
+    """As a remote storage: writes take longer than deletions, and reads something in between."""
+    async def fetch_by_prefix(self, prefix):
+        found = await super().fetch_by_prefix(prefix)
+        await asyncio.sleep(0.002)
+        return found
+
+    async def upsert(self, key, value):
+        await asyncio.sleep(0.005)
+        await super().upsert(key, value)
+
+    async def delete(self, key):
+        await asyncio.sleep(0.001)
+        await super().delete(key)
+
+
+class StorageStuckOnOneKey(InMemoryStorage):
+    """Writes to **stuck_key** wait for **released**."""
+    def __init__(self, stuck_key: str):
+        super().__init__()
+        self.stuck_key = stuck_key
+        self.stuck = asyncio.Event()
+        self.released = asyncio.Event()
+
+    async def upsert(self, key, value):
+        if key == self.stuck_key:
+            self.stuck.set()
+            await self.released.wait()
+        await super().upsert(key, value)
+
+
+def create_repository(storage) -> ChannelRepository[SSEChannel]:
+    return ChannelRepositoryBuilder(SSEChannel, storage).build()
+
+
+class OverlappingOperations(IsolatedAsyncioTestCase):
+
+    async def asyncSetUp(self):
+        self.storage = UnevenStorage()
+        self.repository = create_repository(self.storage)
+        self.channel = self.repository.create({})
+        for _ in range(3):
+            self.channel.add_connection()
+
+    async def test_a_channel_deleted_while_being_persisted_leaves_nothing_in_the_storage(self):
+        await asyncio.gather(self.repository.persist(self.channel), self.repository.delete(self.channel.id))
+
+        self.assertEqual({}, self.storage.items)
+
+    async def test_a_channel_persisted_while_being_deleted_is_stored_with_all_its_connections(self):
+        await self.repository.persist(self.channel)
+
+        await asyncio.gather(self.repository.delete(self.channel.id), self.repository.persist(self.channel))
+
+        self.assertEqual(3, len((await self.repository.load_one(self.channel.id)).get_connections()))
+        self.assertEqual(1 + 3 * 3, len(self.storage.items))
+
+    async def test_a_channel_loaded_while_it_changes_is_loaded_before_or_after_never_in_between(self):
+        await self.repository.persist(self.channel)
+
+        before, _, after, _, nothing = await asyncio.gather(
+            self.repository.load_one(self.channel.id),
+            self.persist_with_another_connection(),
+            self.repository.load_one(self.channel.id),
+            self.repository.delete(self.channel.id),
+            self.repository.load_one(self.channel.id),
+            return_exceptions=True
+        )
+
+        self.assertEqual([3, 4], [len(channel.get_connections()) for channel in (before, after)])
+        self.assertIsInstance(nothing, ItemNotFound)
+
+    async def persist_with_another_connection(self):
+        self.channel.add_connection()
+        await self.repository.persist(self.channel)
+
+    async def test_channels_deleted_while_all_are_loaded_are_left_out(self):
+        await self.repository.persist(self.channel)
+        kept = self.repository.create({})
+        await self.repository.persist(kept)
+
+        deleting = asyncio.create_task(self.repository.delete(self.channel.id))
+        await asyncio.sleep(0)
+        loaded = await self.repository.load_all()
+        await deleting
+
+        self.assertEqual([kept.id], [channel.id for channel in loaded])
+
+    async def test_connections_added_while_persisting_do_not_break_it(self):
+        persisting = asyncio.create_task(self.repository.persist(self.channel))
+        await asyncio.sleep(0.01)
+        self.channel.add_connection()
+        await persisting
+
+        self.assertEqual(3, len((await self.repository.load_one(self.channel.id)).get_connections()))
+
+    async def test_a_slow_storage_does_not_block_the_event_loop(self):
+        persisting = asyncio.create_task(self.repository.persist(self.channel))
+        ticks = 0
+        while not persisting.done():
+            await asyncio.sleep(0.001)
+            ticks += 1
+
+        self.assertGreater(ticks, 5)
+
+
+class IndependentChannels(IsolatedAsyncioTestCase):
+
+    async def test_a_channel_does_not_wait_for_another_one(self):
+        storage = StorageStuckOnOneKey('channel:stuck')
+        repository = create_repository(storage)
+        persisting = asyncio.create_task(repository.persist(repository.create({'channel_id': 'stuck'})))
+        await storage.stuck.wait()
+
+        async def use_another_channel():
+            channel = repository.create({'channel_id': 'other'})
+            await repository.persist(channel)
+            await repository.load_one('other')
+            await repository.delete('other')
+
+        await asyncio.wait_for(use_another_channel(), timeout=1)
+
+        self.assertFalse(persisting.done())
+        storage.released.set()
+        await persisting
+
+    async def test_a_cancelled_operation_does_not_keep_others_waiting(self):
+        storage = StorageStuckOnOneKey('channel:stuck')
+        repository = create_repository(storage)
+        persisting = asyncio.create_task(repository.persist(repository.create({'channel_id': 'stuck'})))
+        await storage.stuck.wait()
+        deleting = asyncio.create_task(repository.delete('stuck'))
+        await asyncio.sleep(0)
+
+        persisting.cancel()
+
+        await asyncio.wait_for(deleting, timeout=1)
+        self.assertEqual({}, storage.items)
+
+
+class LongRunningApplications(TestCase):
+
+    def test_a_repository_can_be_used_from_several_event_loops(self):
+        repository = create_repository(UnevenStorage())
+        channel = repository.create({})
+
+        async def overlap():
+            await asyncio.gather(*[repository.persist(channel) for _ in range(3)], repository.load_all())
+
+        for _ in range(2):
+            asyncio.run(overlap())
+
+    def test_memory_does_not_grow_with_forgotten_channels(self):
+        repository = create_repository(InMemoryStorage())
+
+        async def use_and_forget(channels: int) -> int:
+            for i in range(channels):
+                channel = repository.create({})
+                await asyncio.gather(repository.persist(channel), repository.delete(channel.id))
+            gc.collect()
+            return sum(isinstance(item, asyncio.Lock) for item in gc.get_objects())
+
+        self.assertEqual(asyncio.run(use_and_forget(1)), asyncio.run(use_and_forget(50)))

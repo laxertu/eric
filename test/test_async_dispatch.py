@@ -1,8 +1,5 @@
 """Dispatching and broadcasting don't block the event loop while messages are pushed."""
 import asyncio
-import threading
-import time
-from concurrent.futures import ThreadPoolExecutor
 from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.connection import Connection
@@ -12,31 +9,21 @@ from eric_sse.listener import MessageQueueListener
 from eric_sse.message import Message
 from eric_sse.prefabs import SSEChannel
 from eric_sse.profiling import ProfiledQueue
-from eric_sse.queue_patterns import ReliableQueue
+from eric_sse.queue_patterns import DeadLetterHandler, ReliableQueue
 from eric_sse.queues import InMemoryQueue, Queue
 
 
 class SlowQueue(Queue):
-    """As a queue with a remote backend, that only implements the required methods."""
+    """As a queue with a remote backend."""
     def __init__(self):
         self.messages = []
 
-    def push(self, message):
-        time.sleep(0.1)
+    async def push(self, message):
+        await asyncio.sleep(0.1)
         self.messages.append(message)
 
-    def pop(self, timeout=0):
+    async def pop(self, timeout=0):
         return self.messages.pop(0)
-
-
-class ThreadRecordingQueue(InMemoryQueue):
-    def __init__(self):
-        super().__init__()
-        self.pushed_from = None
-
-    def push(self, message):
-        self.pushed_from = threading.current_thread()
-        super().push(message)
 
 
 def connect(channel, queue) -> Connection:
@@ -60,36 +47,6 @@ class AsyncDispatch(IsolatedAsyncioTestCase):
 
         self.assertGreater(ticks, 3)
         self.assertEqual('test', (await channel.wait_next(connection.id, 0)).type)
-
-    async def test_pushes_do_not_wait_for_the_threads_of_idle_streams(self):
-        class SyncOnlyQueue(SlowQueue):
-            def pop(self, timeout=0):
-                time.sleep(timeout)
-                raise NoMessagesException
-
-        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(1))
-        channel = SSEChannel()
-        connection = connect(channel, SyncOnlyQueue())
-        idle = asyncio.create_task(channel.wait_next(connection.id, 1))
-        await asyncio.sleep(0.05)
-        start = time.monotonic()
-
-        await channel.dispatch(connection.id, Message(msg_type='test'))
-
-        self.assertLess(time.monotonic() - start, 0.6)
-        with self.assertRaises(NoMessagesException):
-            await idle
-
-    async def test_in_memory_pushes_do_not_use_threads(self):
-        for wrap in (lambda queue: queue, lambda queue: ReliableQueue(queue=queue), ProfiledQueue):
-            queue = ThreadRecordingQueue()
-            channel = SSEChannel()
-            connection = connect(channel, wrap(queue))
-
-            await channel.dispatch(connection.id, Message(msg_type='test'))
-
-            self.assertIs(threading.current_thread(), queue.pushed_from)
-            self.assertEqual('test', (await channel.wait_next(connection.id, 0)).type)
 
     async def test_the_hook_can_change_or_drop_the_message(self):
         class Channel(SSEChannel):
@@ -119,13 +76,13 @@ class AsyncDispatch(IsolatedAsyncioTestCase):
 
 
 class SlowBatchQueue(SlowQueue):
-    """As a queue whose backend pushes to many queues in one call: records from which thread, and to how many queues."""
-    calls: list[tuple[threading.Thread, int]] = []
+    """As a queue whose backend pushes to many queues in one call: records the size of each one."""
+    calls: list[int] = []
 
     @classmethod
-    def push_to_many(cls, pushes):
-        cls.calls.append((threading.current_thread(), len(pushes)))
-        time.sleep(0.1)
+    async def push_to_many(cls, pushes):
+        cls.calls.append(len(pushes))
+        await asyncio.sleep(0.1)
         for queue, message in pushes:
             queue.messages.append(message)
         return [None] * len(pushes)
@@ -140,6 +97,19 @@ async def count_ticks_until_done(coroutine) -> int:
         ticks += 1
     await task
     return ticks
+
+
+class SlowDeadLetters(IsolatedAsyncioTestCase):
+
+    async def test_a_slow_dead_letter_queue_does_not_block_the_event_loop(self):
+        dead_letters = DeadLetterHandler(SlowQueue())
+        channel = SSEChannel()
+        channel.add_queuing_error_handler(dead_letters)
+        connection = connect(channel, BrokenQueue())
+
+        self.assertGreater(await count_ticks_until_done(channel.broadcast(Message(msg_type='test'))), 3)
+
+        self.assertEqual(connection.id, (await dead_letters.queue.pop()).connection_id)
 
 
 class AsyncBroadcast(IsolatedAsyncioTestCase):
@@ -163,20 +133,7 @@ class AsyncBroadcast(IsolatedAsyncioTestCase):
 
             await channel.broadcast(Message(msg_type='test'))
 
-            (thread, queues), = SlowBatchQueue.calls
-            self.assertEqual(5, queues)
-            self.assertIsNot(threading.current_thread(), thread)
-
-    async def test_in_memory_queues_do_not_use_threads(self):
-        for wrap in (lambda queue: queue, lambda queue: ReliableQueue(queue=queue), ProfiledQueue):
-            queue = ThreadRecordingQueue()
-            channel = SSEChannel()
-            connection = connect(channel, wrap(queue))
-
-            await channel.broadcast(Message(msg_type='test'))
-
-            self.assertIs(threading.current_thread(), queue.pushed_from)
-            self.assertEqual('test', (await channel.wait_next(connection.id, 0)).type)
+            self.assertEqual([5], SlowBatchQueue.calls)
 
     async def test_an_unreachable_queue_does_not_stop_the_ones_wrapped_like_it(self):
         for wrap in (lambda queue: ReliableQueue(queue=queue), ProfiledQueue):
@@ -210,7 +167,7 @@ class AsyncBroadcast(IsolatedAsyncioTestCase):
 
         await broadcasting
 
-        self.assertEqual('test', removed.queue.pop().type)
+        self.assertEqual('test', (await removed.queue.pop()).type)
         with self.assertRaises(NoMessagesException):
             await channel.wait_next(added.id, 0)
 

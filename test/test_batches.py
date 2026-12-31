@@ -1,5 +1,5 @@
 """Storages and queues can work on many items at once: channels and repositories use it when they can."""
-from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.connection import Connection
@@ -17,15 +17,15 @@ class BatchStorage(InMemoryStorage):
         super().__init__()
         self.calls = 0
 
-    def fetch_one(self, key):
+    async def fetch_one(self, key):
         self.calls += 1
-        return super().fetch_one(key)
+        return await super().fetch_one(key)
 
-    def fetch_by_prefix(self, prefix):
+    async def fetch_by_prefix(self, prefix):
         self.calls += 1
-        return super().fetch_by_prefix(prefix)
+        return await super().fetch_by_prefix(prefix)
 
-    def fetch_many(self, keys):
+    async def fetch_many(self, keys):
         self.calls += 1
         return {key: self.items[key] for key in keys if key in self.items}
 
@@ -39,14 +39,14 @@ class BatchQueue(InMemoryQueue):
         self.fails = fails
 
     @classmethod
-    def push_to_many(cls, pushes):
+    async def push_to_many(cls, pushes):
         cls.batches.append(len(pushes))
-        return [RuntimeError('push failed') if queue.fails else queue.push(message) for queue, message in pushes]
+        return [RuntimeError('push failed') if queue.fails else await queue.push(message) for queue, message in pushes]
 
 
 class BackendDownQueue(InMemoryQueue):
     @classmethod
-    def push_to_many(cls, pushes):
+    async def push_to_many(cls, pushes):
         raise RuntimeError('backend down')
 
 
@@ -57,9 +57,9 @@ def connect(channel, queue) -> Connection:
     return connection
 
 
-class LoadingAChannel(TestCase):
+class LoadingAChannel(IsolatedAsyncioTestCase):
 
-    def test_storage_calls_do_not_grow_with_the_number_of_connections(self):
+    async def test_storage_calls_do_not_grow_with_the_number_of_connections(self):
         calls = []
         for connections in (1, 50):
             storage = BatchStorage()
@@ -67,54 +67,54 @@ class LoadingAChannel(TestCase):
             channel = repository.create({})
             for _ in range(connections):
                 channel.add_connection()
-            repository.persist(channel)
+            await repository.persist(channel)
             storage.calls = 0
 
-            self.assertEqual(connections, len(list(repository.load_one(channel.id).get_connections())))
+            self.assertEqual(connections, len(list((await repository.load_one(channel.id)).get_connections())))
             calls.append(storage.calls)
 
         self.assertEqual(calls[0], calls[1])
 
-    def test_reading_the_ids_of_channels_does_not_load_their_connections(self):
+    async def test_reading_the_ids_of_channels_does_not_load_their_connections(self):
         storage = BatchStorage()
         repository = ChannelRepositoryBuilder(SSEChannel, storage).build()
         for _ in range(3):
             channel = repository.create({})
             channel.add_connection()
-            repository.persist(channel)
+            await repository.persist(channel)
         storage.calls = 0
 
-        self.assertEqual(3, len(list(repository.load_ids())))
+        self.assertEqual(3, len(list(await repository.load_ids())))
         self.assertEqual(1, storage.calls)
 
-    def test_storages_read_many_values_leaving_out_missing_keys(self):
+    async def test_storages_read_many_values_leaving_out_missing_keys(self):
         storage = InMemoryStorage()
         prefixed = PrefixedStorage(storage, 'p:')
-        prefixed.upsert('a', 1)
-        prefixed.upsert('b', 2)
+        await prefixed.upsert('a', 1)
+        await prefixed.upsert('b', 2)
 
-        self.assertEqual({'a': 1, 'b': 2}, prefixed.fetch_many(['a', 'missing', 'b']))
-        self.assertEqual({'p:a': 1}, storage.fetch_many(['a', 'p:a']))
+        self.assertEqual({'a': 1, 'b': 2}, await prefixed.fetch_many(['a', 'missing', 'b']))
+        self.assertEqual({'p:a': 1}, await storage.fetch_many(['a', 'p:a']))
 
-    def test_subclasses_that_only_change_how_one_item_is_read_are_respected(self):
+    async def test_subclasses_that_only_change_how_one_item_is_read_are_respected(self):
         # Written before batches existed, e.g. to decrypt a value or to give a listener its database client
         class Storage(PrefixedStorage):
-            def fetch_one(self, key):
-                return super().fetch_one(key) + ' changed'
+            async def fetch_one(self, key):
+                return (await super().fetch_one(key)) + ' changed'
 
         class Listeners(KvListenerRepository):
-            def load(self, connection_id):
-                return super().load(connection_id) + ' changed'
+            async def load(self, connection_id):
+                return (await super().load(connection_id)) + ' changed'
 
         class Queues(KvQueueRepository):
-            def load(self, connection_id):
-                return super().load(connection_id) + ' changed'
+            async def load(self, connection_id):
+                return (await super().load(connection_id)) + ' changed'
 
         storage = InMemoryStorage({'p:a': 'value', 'a': 'value'})
 
-        self.assertEqual({'a': 'value changed'}, Storage(storage, 'p:').fetch_many(['a']))
-        self.assertEqual({'a': 'value changed'}, Listeners(storage).load_many(['a']))
-        self.assertEqual({'a': 'value changed'}, Queues(storage).load_many(['a']))
+        self.assertEqual({'a': 'value changed'}, await Storage(storage, 'p:').fetch_many(['a']))
+        self.assertEqual({'a': 'value changed'}, await Listeners(storage).load_many(['a']))
+        self.assertEqual({'a': 'value changed'}, await Queues(storage).load_many(['a']))
 
 
 class Broadcasting(IsolatedAsyncioTestCase):
@@ -139,9 +139,9 @@ class Broadcasting(IsolatedAsyncioTestCase):
         steps = []
 
         class Queue(InMemoryQueue):
-            def push(self, message):
+            async def push(self, message):
                 steps.append('push')
-                super().push(message)
+                await super().push(message)
 
         class Channel(SSEChannel):
             def before_dispatch(self, connection_id, msg):

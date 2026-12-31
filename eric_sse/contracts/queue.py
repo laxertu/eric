@@ -1,12 +1,13 @@
 import asyncio
 import threading
 import time
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.connection import Connection
 from eric_sse.entities import AbstractChannel
+from eric_sse.contracts.base import AsyncContract
 from eric_sse.exception import NoMessagesException
 from eric_sse.listener import MessageQueueListener
 from eric_sse.message import Message, MessageContract
@@ -33,7 +34,7 @@ def dispatch_later(channel: AbstractChannel, delay: float, connection_id: str, *
     return asyncio.create_task(dispatch())
 
 
-class QueueContract(ABC):
+class QueueContract(AsyncContract):
     """
     Use cases every :class:`~eric_sse.queues.Queue` implementation has to satisfy.
 
@@ -80,15 +81,16 @@ class QueueContract(ABC):
         self.assertEqual('first', (await channel.wait_next(connection.id, 0)).type)
         self.assertEqual('second', (await channel.wait_next(connection.id, 0)).type)
 
-    def test_pop_waits_for_a_message_up_to_its_timeout(self: 'QueueContract | IsolatedAsyncioTestCase'):
+    async def test_pop_waits_for_a_message_up_to_its_timeout(self: 'QueueContract | IsolatedAsyncioTestCase'):
         channel, connection = self._subscribe()
-        threading.Timer(0.05, connection.queue.push, args=(Message(msg_type='late'),)).start()
+        dispatching = dispatch_later(channel, 0.05, connection.id, 'late')
 
-        self.assertEqual('late', connection.queue.pop(timeout=2).type)
+        self.assertEqual('late', (await connection.queue.pop(timeout=2)).type)
+        await dispatching
 
         start = time.monotonic()
         with self.assertRaises(NoMessagesException):
-            connection.queue.pop(timeout=0.05)
+            await connection.queue.pop(timeout=0.05)
         self.assertGreaterEqual(time.monotonic() - start, 0.05)
 
     async def test_waiting_returns_a_message_already_queued(self: 'QueueContract | IsolatedAsyncioTestCase'):
@@ -106,9 +108,14 @@ class QueueContract(ABC):
         self.assertLess(time.monotonic() - start, 1)  # Woken up by the message, not by the timeout
         await dispatching
 
-    async def test_waiting_receives_a_message_pushed_from_another_thread(self: 'QueueContract | IsolatedAsyncioTestCase'):
+    async def test_waiting_receives_a_message_dispatched_from_another_thread(self: 'QueueContract | IsolatedAsyncioTestCase'):
         channel, connection = self._subscribe()
-        threading.Timer(0.05, connection.queue.push, args=(Message(msg_type='late'),)).start()
+        loop = asyncio.get_running_loop()
+
+        def dispatch():
+            asyncio.run_coroutine_threadsafe(channel.dispatch(connection.id, Message(msg_type='late')), loop).result(2)
+
+        threading.Timer(0.05, dispatch).start()
         start = time.monotonic()
 
         self.assertEqual('late', (await channel.wait_next(connection.id, 2)).type)
@@ -200,7 +207,7 @@ class QueueContract(ABC):
         second.listener.start()
 
         for msg_type in ('one', 'two'):
-            errors = await type(first.queue).push_to_many_async([
+            errors = await type(first.queue).push_to_many([
                 (first.queue, Message(msg_type=msg_type)), (second.queue, Message(msg_type=msg_type))
             ])
             self.assertEqual([None, None], errors)

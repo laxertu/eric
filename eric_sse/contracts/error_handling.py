@@ -1,5 +1,5 @@
 import logging
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Callable
 from unittest import IsolatedAsyncioTestCase
@@ -7,6 +7,7 @@ from unittest import IsolatedAsyncioTestCase
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.connection import Connection
 from eric_sse.entities import AbstractChannel
+from eric_sse.contracts.base import AsyncContract
 from eric_sse.exception import NoMessagesException
 from eric_sse.handlers import QueuingErrorHandler, ListenerErrorHandler
 from eric_sse.listener import MessageQueueListener
@@ -27,13 +28,13 @@ class Scenario:
 class BrokenErrorHandler(QueuingErrorHandler, ListenerErrorHandler):
     """Fails on every error, e.g. because the service it sends alerts to is down."""
 
-    def handle_push_error(self, connection_id, msg, exception):
+    async def handle_push_error(self, connection_id, msg, exception):
         raise ValueError('handler failed')
 
-    def handle_pop_error(self, connection_id, exception):
+    async def handle_pop_error(self, connection_id, exception):
         raise ValueError('handler failed')
 
-    def handle_on_message_error(self, connection_id, msg, exception):
+    async def handle_on_message_error(self, connection_id, msg, exception):
         raise ValueError('handler failed')
 
 
@@ -43,7 +44,7 @@ def subscribe(channel: AbstractChannel) -> Connection:
     return connection
 
 
-class ChannelErrorHandlingContract(ABC):
+class ChannelErrorHandlingContract(AsyncContract):
     """
     Use cases every channel class has to satisfy when queues and listeners fail.
 
@@ -107,7 +108,7 @@ class ChannelErrorHandlingContract(ABC):
 
     async def test_handler_can_remove_the_failing_connection_during_a_broadcast(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         class RemovesFailingConnection(QueuingErrorHandler):
-            def handle_push_error(self, connection_id, msg, exception):
+            async def handle_push_error(self, connection_id, msg, exception):
                 channel.remove_connection(connection_id)
 
         repository = self.create_builder().queuing_error_handler(RemovesFailingConnection()).build()
@@ -123,7 +124,7 @@ class ChannelErrorHandlingContract(ABC):
 
     async def test_handler_can_remove_other_connections_during_a_broadcast(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         class RemovesEveryConnection(QueuingErrorHandler):
-            def handle_push_error(self, connection_id, msg, exception):
+            async def handle_push_error(self, connection_id, msg, exception):
                 for connection in list(channel.get_connections()):
                     channel.remove_connection(connection.id)
 
@@ -147,7 +148,7 @@ class ChannelErrorHandlingContract(ABC):
             await scenario.channel.wait_next(connection.id, timeout=0.01)
 
         self.assertEqual(
-            [('pop', connection.id, 'wait_pop failed')] * 2,
+            [('pop', connection.id, 'pop failed')] * 2,
             scenario.queuing_errors.events
         )
 
@@ -206,8 +207,8 @@ class ChannelErrorHandlingContract(ABC):
             connection.listener.stop()
             await stream.aclose()
 
-        self.assertEqual(['wait_pop failed'], [record.getMessage() for record in logs.records])
-        self.assertNotIn('wait_pop failed', str(event))
+        self.assertEqual(['pop failed'], [record.getMessage() for record in logs.records])
+        self.assertNotIn('pop failed', str(event))
 
     async def test_handlers_are_called_in_registration_order(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         calls = []
@@ -216,7 +217,7 @@ class ChannelErrorHandlingContract(ABC):
             def __init__(self, name):
                 self.name = name
 
-            def handle_push_error(self, connection_id, msg, exception):
+            async def handle_push_error(self, connection_id, msg, exception):
                 calls.append(self.name)
 
         repository = (
@@ -265,7 +266,7 @@ class ChannelErrorHandlingContract(ABC):
 
         with self.assertRaisesRegex(RuntimeError, 'push failed'):
             await channel.dispatch(connection.id, Message(msg_type='test'))
-        with self.assertRaisesRegex(RuntimeError, 'wait_pop failed'):
+        with self.assertRaisesRegex(RuntimeError, 'pop failed'):
             await channel.wait_next(connection.id, 0)
 
         self.assertEqual(['push', 'pop'], [event[0] for event in queuing_errors.events])
@@ -313,9 +314,9 @@ class ChannelErrorHandlingContract(ABC):
         scenario = self._scenario(queues=BrokenQueue)
         repository, created = scenario.repository, scenario.channel
         connection = created.add_connection()
-        repository.persist(created)
+        await repository.persist(created)
 
-        for channel in (created, repository.load_one(created.id), next(iter(repository.load_all()))):
+        for channel in (created, await repository.load_one(created.id), next(iter(await repository.load_all()))):
             with self.assertRaises(RuntimeError):
                 await channel.dispatch(connection.id, Message(msg_type='test'))
 
@@ -324,9 +325,9 @@ class ChannelErrorHandlingContract(ABC):
     async def test_listener_errors_are_reported_on_loaded_channels(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         scenario = self._scenario(listeners=BrokenListener)
         connection = scenario.channel.add_connection()
-        scenario.repository.persist(scenario.channel)
+        await scenario.repository.persist(scenario.channel)
 
-        loaded = scenario.repository.load_one(scenario.channel.id)
+        loaded = await scenario.repository.load_one(scenario.channel.id)
         loaded.get_connection(connection.id).listener.start()
         await loaded.dispatch(connection.id, Message(msg_type='test'))
 

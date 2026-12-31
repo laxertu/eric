@@ -146,9 +146,9 @@ class ListenerChannelTestCase(IsolatedAsyncioTestCase):
         channel = repository.create({})
         alice = channel.add_connection()
         bob = channel.add_connection()
-        repository.persist(channel)
+        await repository.persist(channel)
 
-        loaded = repository.load_one(channel.id)
+        loaded = await repository.load_one(channel.id)
         loaded_alice = loaded.get_connection(alice.id).listener
         loaded_alice.set_action('hello', hello_response)
         loaded_bob = loaded.get_connection(bob.id).listener
@@ -158,7 +158,7 @@ class ListenerChannelTestCase(IsolatedAsyncioTestCase):
         types = [m['event'] async for m in loaded.message_stream(alice.id)]
         self.assertEqual(['hello', 'stop'], types)
         # Alice answered through the loaded channel
-        self.assertEqual("hello_ack", loaded.get_connection(bob.id).queue.pop().type)
+        self.assertEqual("hello_ack", (await loaded.get_connection(bob.id).queue.pop()).type)
 
 
 class SerialisedListenerTestCase(IsolatedAsyncioTestCase):
@@ -177,12 +177,12 @@ class SerialisedListenerTestCase(IsolatedAsyncioTestCase):
         alice.listener.set_action('hello', hello_response)
         alice.listener.start()
 
-        repository.persist(channel)
-        loaded = repository.load_one(channel.id)
+        await repository.persist(channel)
+        loaded = await repository.load_one(channel.id)
         await loaded.get_connection(bob.id).listener.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hi'))
         await loaded.wait_next(alice.id, 0)
 
-        answer = loaded.get_connection(bob.id).queue.pop()
+        answer = await loaded.get_connection(bob.id).queue.pop()
         self.assertEqual(('hello_ack', 'hi!', alice.id), (answer.type, answer.payload, answer.sender_id))
 
     async def test_serialised_listener_does_not_include_its_channel(self):

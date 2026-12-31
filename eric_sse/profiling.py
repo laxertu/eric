@@ -62,12 +62,12 @@ class CallStats:
 
 class ProfiledQueue(Queue[MIn, MOut]):
     """
-    Wraps a queue and profiles its :meth:`push`, :meth:`pop` and :meth:`wait_pop`. :meth:`push_async` counts as a push.
+    Wraps a queue and profiles its :meth:`push` and :meth:`pop`.
 
-    So does each message of a :meth:`push_to_many_async`, e.g. in a broadcast. Queues are pushed together, so the time of
-    the call is divided equally among its messages.
+    Each message of a :meth:`push_to_many`, e.g. in a broadcast, counts as a push. Queues are pushed together, so the time
+    of the call is divided equally among its messages.
 
-    Times include waiting: a :meth:`wait_pop` or a :meth:`pop` with a timeout lasts until a message arrives,
+    Times include waiting: a :meth:`pop` with a timeout lasts until a message arrives,
     or the timeout expires. Empty pops raising a :class:`~eric_sse.exception.NoMessagesException` are counted too.
 
     :param ~eric_sse.queues.Queue queue: The profiled queue.
@@ -77,7 +77,6 @@ class ProfiledQueue(Queue[MIn, MOut]):
         self.__queue = queue
         self.__push_stats = CallStats()
         self.__pop_stats = CallStats()
-        self.__wait_pop_stats = CallStats()
 
     @property
     def queue(self) -> Queue[MIn, MOut]:
@@ -92,26 +91,15 @@ class ProfiledQueue(Queue[MIn, MOut]):
     def pop_stats(self) -> CallStats:
         return self.__pop_stats
 
-    @property
-    def wait_pop_stats(self) -> CallStats:
-        return self.__wait_pop_stats
-
-    def push(self, message: MIn) -> None:
+    async def push(self, message: MIn) -> None:
         start = time.perf_counter()
         try:
-            self.__queue.push(message)
-        finally:
-            self.__push_stats.record(time.perf_counter() - start)
-
-    async def push_async(self, message: MIn) -> None:
-        start = time.perf_counter()
-        try:
-            await self.__queue.push_async(message)
+            await self.__queue.push(message)
         finally:
             self.__push_stats.record(time.perf_counter() - start)
 
     @classmethod
-    async def push_to_many_async(
+    async def push_to_many(
             cls, pushes: 'Sequence[tuple[ProfiledQueue[MIn, MOut], MIn]]'
     ) -> list[Exception | None]:
         start = time.perf_counter()
@@ -122,21 +110,12 @@ class ProfiledQueue(Queue[MIn, MOut]):
             for queue, _ in pushes:
                 queue.__push_stats.record(elapsed / len(pushes))
 
-    def pop(self, timeout: float = 0) -> MOut:
+    async def pop(self, timeout: float = 0) -> MOut:
         start = time.perf_counter()
         try:
-            message = self.__queue.pop(timeout)
+            return await self.__queue.pop(timeout)
         finally:
             self.__pop_stats.record(time.perf_counter() - start)
-        return message
-
-    async def wait_pop(self, timeout: float) -> MOut:
-        start = time.perf_counter()
-        try:
-            message = await self.__queue.wait_pop(timeout)
-        finally:
-            self.__wait_pop_stats.record(time.perf_counter() - start)
-        return message
 
 
 class ProfiledListener(MessageQueueListener[M]):

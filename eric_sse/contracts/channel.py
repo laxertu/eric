@@ -1,10 +1,11 @@
 import asyncio
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.connection import Connection
 from eric_sse.entities import AbstractChannel
+from eric_sse.contracts.base import AsyncContract
 from eric_sse.exception import InvalidConnectionException, NoMessagesException, StoppedListenerException
 from eric_sse.listener import MessageQueueListener
 from eric_sse.message import Message, MessageContract, SignedMessage
@@ -26,7 +27,7 @@ class StopsAfterOneMessage(MessageQueueListener):
         self.stop()
 
 
-class ChannelContract(ABC):
+class ChannelContract(AsyncContract):
     """
     Use cases every channel class has to satisfy: managing connections and delivering messages.
 

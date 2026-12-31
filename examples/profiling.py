@@ -29,7 +29,7 @@ async def main():
     print(f'connection {connection.id}')
     print(f'  on_message: {connection.listener.on_message_stats.calls} calls, {connection.listener.on_message_stats.total_time:.6f} s')
     print(f'  push: {connection.queue.push_stats.calls} calls, mean {connection.queue.push_stats.mean_time:.6f} s')
-    print(f'  wait_pop: {connection.queue.wait_pop_stats.calls} calls, mean {connection.queue.wait_pop_stats.mean_time:.6f} s')
+    print(f'  pop: {connection.queue.pop_stats.calls} calls, mean {connection.queue.pop_stats.mean_time:.6f} s')
 
 
 if __name__ == '__main__':

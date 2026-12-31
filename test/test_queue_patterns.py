@@ -1,7 +1,7 @@
+import asyncio
 import pickle
-import threading
 import time
-from typing import Any, Callable, Iterable
+from typing import Any, Awaitable, Callable, Iterable
 from unittest import IsolatedAsyncioTestCase, TestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
@@ -48,7 +48,7 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await channel.dispatch(connection.id, Message(msg_type='test', msg_payload='hello'))
 
-        dead_letter = dead_letters.queue.pop()
+        dead_letter = await dead_letters.queue.pop()
         self.assertEqual(connection.id, dead_letter.connection_id)
         self.assertEqual(('test', 'hello'), (dead_letter.type, dead_letter.payload))
         self.assertEqual("RuntimeError('push failed')", dead_letter.error)
@@ -63,9 +63,9 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         await channel.broadcast(Message(msg_type='test'))
 
         self.assertEqual('test', (await channel.wait_next(healthy.id, 0)).type)
-        self.assertEqual(broken.id, dead_letters.queue.pop().connection_id)
+        self.assertEqual(broken.id, (await dead_letters.queue.pop()).connection_id)
         with self.assertRaises(NoMessagesException):
-            dead_letters.queue.pop()
+            await dead_letters.queue.pop()
 
     async def test_messages_the_listener_fails_to_handle_are_dead_lettered(self):
         dead_letters = DeadLetterHandler()
@@ -77,7 +77,7 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         await channel.wait_next(connection.id, 0)
         await channel.wait_next(connection.id, timeout=0.01)
 
-        first, second = dead_letters.queue.pop(), dead_letters.queue.pop()
+        first, second = await dead_letters.queue.pop(), await dead_letters.queue.pop()
         self.assertEqual(('first', connection.id), (first.type, first.connection_id))
         self.assertEqual(('second', connection.id), (second.type, second.connection_id))
         self.assertEqual("RuntimeError('on_message failed')", first.error)
@@ -91,7 +91,7 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
             await channel.wait_next(connection.id, 0)
 
         with self.assertRaises(NoMessagesException):
-            dead_letters.queue.pop()
+            await dead_letters.queue.pop()
 
     async def test_dead_letters_go_to_the_given_queue(self):
         queue = InMemoryQueue()
@@ -101,7 +101,7 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await channel.dispatch(connection.id, Message(msg_type='test'))
 
-        self.assertEqual('test', queue.pop().type)
+        self.assertEqual('test', (await queue.pop()).type)
 
     async def test_lost_dead_letter_is_logged_and_the_original_error_raised(self):
         channel = build_channels(DeadLetterHandler(BrokenQueue()), queue_factory=BrokenQueue).create({})
@@ -125,14 +125,14 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         dead_letters = DeadLetterHandler()
         channels = build_channels(dead_letters, listener_factory=BrokenListener)
         channel = channels.create({})
-        channels.persist(channel)
-        loaded = channels.load_one(channel.id)
+        await channels.persist(channel)
+        loaded = await channels.load_one(channel.id)
         connection = subscribe(loaded)
         await loaded.dispatch(connection.id, Message(msg_type='test'))
 
         await loaded.wait_next(connection.id, 0)
 
-        self.assertEqual('test', dead_letters.queue.pop().type)
+        self.assertEqual('test', (await dead_letters.queue.pop()).type)
 
     async def test_dead_letter_keeps_the_original_message(self):
         dead_letters = DeadLetterHandler()
@@ -142,7 +142,7 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await channel.dispatch(connection.id, SignedMessage(sender_id='producer', msg_type='test', msg_id='m1'))
 
-        dead_letter = dead_letters.queue.pop()
+        dead_letter = await dead_letters.queue.pop()
         self.assertEqual('m1', dead_letter.id)
         self.assertEqual('producer', dead_letter.message.sender_id)
 
@@ -153,7 +153,7 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         await channel.dispatch(connection.id, Message(msg_type='test', msg_payload='hello'))
         await channel.wait_next(connection.id, 0)
 
-        dead_letter = dead_letters.queue.pop()
+        dead_letter = await dead_letters.queue.pop()
         await channel.dispatch(dead_letter.connection_id, dead_letter.message)
 
         redelivered = await channel.wait_next(connection.id, 0)
@@ -165,19 +165,19 @@ class PicklingStorage(KvStorage):
     def __init__(self):
         self.items: dict[str, bytes] = {}
 
-    def fetch_by_prefix(self, prefix: str) -> Iterable[Any]:
+    async def fetch_by_prefix(self, prefix: str) -> Iterable[Any]:
         return [pickle.loads(value) for key, value in list(self.items.items()) if key.startswith(prefix)]
 
-    def upsert(self, key: str, value: Any):
+    async def upsert(self, key: str, value: Any):
         self.items[key] = pickle.dumps(value)
 
-    def fetch_one(self, key: str) -> Any:
+    async def fetch_one(self, key: str) -> Any:
         try:
             return pickle.loads(self.items[key])
         except KeyError:
             raise ItemNotFound(key=key) from None
 
-    def delete(self, key: str):
+    async def delete(self, key: str):
         self.items.pop(key, None)
 
 
@@ -186,15 +186,15 @@ class PicklableQueue(Queue):
     def __init__(self):
         self.items = []
 
-    def pop(self, timeout: float = 0) -> MessageContract:
+    async def pop(self, timeout: float = 0) -> MessageContract:
         deadline = time.monotonic() + timeout
         while not self.items:
             if time.monotonic() >= deadline:
                 raise NoMessagesException
-            time.sleep(0.001)
+            await asyncio.sleep(0.001)
         return self.items.pop(0)
 
-    def push(self, message: MessageContract) -> None:
+    async def push(self, message: MessageContract) -> None:
         self.items.append(message)
 
 
@@ -221,85 +221,199 @@ class UnreliableBackendQueue(InMemoryQueue):
     """Fails to push while **down** is set, as a queue whose backend is unreachable."""
     down = False
 
-    def push(self, message: MessageContract) -> None:
+    async def push(self, message: MessageContract) -> None:
         if self.down:
             raise ConnectionError('backend down')
-        super().push(message)
+        await super().push(message)
 
 
 class UndeletableStorage(InMemoryStorage):
     """Fails to delete: what remains is what a crash just before the deletion would leave."""
-    def delete(self, key: str):
+    async def delete(self, key: str):
         raise ConnectionError('backend down')
 
 
 class QueueWithEagerConsumer(InMemoryQueue):
-    """Once **on_pushed** is set, runs it in another thread as soon as a message is pushed."""
-    on_pushed: Callable[[], None] | None = None
-    consumer: threading.Thread | None = None
+    """Once **on_pushed** is set, runs it as soon as a message is pushed."""
+    on_pushed: Callable[[], Awaitable[None]] | None = None
+    consumer: asyncio.Task | None = None
 
-    def push(self, message: MessageContract) -> None:
-        super().push(message)
+    async def push(self, message: MessageContract) -> None:
+        await super().push(message)
         if self.on_pushed is not None:
-            self.consumer = threading.Thread(target=self.on_pushed)
-            self.consumer.start()
-            self.consumer.join(timeout=0.1)  # Time to go as far as it can before push() returns
+            self.consumer = asyncio.create_task(self.on_pushed())
+            await asyncio.wait([self.consumer], timeout=0.1)  # Time to go as far as it can before push() returns
 
 
-class RequeueFailuresTestCase(TestCase):
+class RequeueFailuresTestCase(IsolatedAsyncioTestCase):
     """A message being put back in the queue is never lost, whatever fails meanwhile."""
 
-    def test_rejected_message_stays_in_flight_if_it_cannot_be_put_back(self):
+    async def test_rejected_message_stays_in_flight_if_it_cannot_be_put_back(self):
         backend = UnreliableBackendQueue()
         queue = ReliableQueue(backend)
-        queue.push(Message(msg_type='test'))
-        msg = queue.pop()
+        await queue.push(Message(msg_type='test'))
+        msg = await queue.pop()
 
         backend.down = True
         with self.assertRaises(ConnectionError):
-            queue.nack(msg.id)
+            await queue.nack(msg.id)
         backend.down = False
 
-        self.assertEqual([msg.id], [m.id for m in queue.in_flight()])
-        self.assertTrue(queue.nack(msg.id))
-        self.assertEqual(msg.id, queue.pop().id)
+        self.assertEqual([msg.id], [m.id for m in await queue.in_flight()])
+        self.assertTrue(await queue.nack(msg.id))
+        self.assertEqual(msg.id, (await queue.pop()).id)
 
-    def test_expired_messages_stay_in_flight_if_they_cannot_be_put_back(self):
+    async def test_expired_messages_stay_in_flight_if_they_cannot_be_put_back(self):
         backend = UnreliableBackendQueue()
         queue = ReliableQueue(backend, visibility_timeout=0.01)
-        queue.push(Message(msg_type='first'))
-        queue.push(Message(msg_type='second'))
-        ids = {queue.pop().id, queue.pop().id}
+        await queue.push(Message(msg_type='first'))
+        await queue.push(Message(msg_type='second'))
+        ids = {(await queue.pop()).id, (await queue.pop()).id}
         time.sleep(0.02)
 
         backend.down = True
         with self.assertRaises(ConnectionError):
-            queue.requeue_expired()
+            await queue.requeue_expired()
         backend.down = False
 
-        self.assertEqual(ids, {m.id for m in queue.in_flight()})
-        self.assertEqual(2, queue.requeue_expired())
+        self.assertEqual(ids, {m.id for m in await queue.in_flight()})
+        self.assertEqual(2, await queue.requeue_expired())
 
-    def test_message_is_waiting_again_before_it_leaves_the_in_flight_storage(self):
+    async def test_message_is_waiting_again_before_it_leaves_the_in_flight_storage(self):
         queue = ReliableQueue(in_flight=UndeletableStorage())
-        queue.push(Message(msg_type='test'))
-        msg = queue.pop()
+        await queue.push(Message(msg_type='test'))
+        msg = await queue.pop()
 
         with self.assertRaises(ConnectionError):
-            queue.nack(msg.id)
+            await queue.nack(msg.id)
 
-        self.assertEqual(msg.id, queue.pop().id)
+        self.assertEqual(msg.id, (await queue.pop()).id)
 
-    def test_message_popped_while_being_put_back_is_in_flight_again(self):
+    async def test_message_popped_while_being_put_back_is_in_flight_again(self):
         inner = QueueWithEagerConsumer()
         queue = ReliableQueue(inner)
-        queue.push(Message(msg_type='test'))
-        msg = queue.pop()
+        await queue.push(Message(msg_type='test'))
+        msg = await queue.pop()
         redelivered = []
-        inner.on_pushed = lambda: redelivered.append(queue.pop())
 
-        queue.nack(msg.id)
-        inner.consumer.join(timeout=2)
+        async def consume():
+            redelivered.append(await queue.pop())
+
+        inner.on_pushed = consume
+
+        await queue.nack(msg.id)
+        await asyncio.wait_for(inner.consumer, timeout=2)
 
         self.assertEqual([(msg.id, 2)], [(m.id, m.deliveries) for m in redelivered])
-        self.assertEqual([(msg.id, 2)], [(m.id, m.deliveries) for m in queue.in_flight()])
+        self.assertEqual([(msg.id, 2)], [(m.id, m.deliveries) for m in await queue.in_flight()])
+
+
+class SlowStorage(InMemoryStorage):
+    """As an in-flight storage with a remote backend. While **down** is set it can't store anything."""
+    down = False
+
+    def __init__(self):
+        super().__init__()
+        self.storing = asyncio.Event()
+
+    async def upsert(self, key: str, value: Any):
+        self.storing.set()
+        await asyncio.sleep(0.05)
+        if self.down:
+            raise ConnectionError('backend down')
+        await super().upsert(key, value)
+
+
+class SlowToPutBackQueue(InMemoryQueue):
+    async def push(self, message: MessageContract) -> None:
+        await asyncio.sleep(0.05)
+        await super().push(message)
+
+
+class PoppingFailuresTestCase(IsolatedAsyncioTestCase):
+    """A message that has left the queue is never lost before it is in flight."""
+
+    async def pop_until_storing(self, storage: SlowStorage, queue: ReliableQueue) -> asyncio.Task:
+        popping = asyncio.create_task(queue.pop())
+        await storage.storing.wait()
+        return popping
+
+    async def test_a_message_whose_pop_is_cancelled_is_delivered_later(self):
+        for visibility_timeout in (30.0, None):
+            storage = SlowStorage()
+            queue = ReliableQueue(in_flight=storage, visibility_timeout=visibility_timeout)
+            await queue.push(Message(msg_type='test'))
+            popping = await self.pop_until_storing(storage, queue)
+
+            popping.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await popping
+
+            self.assertEqual(('test', 1), ((msg := await queue.pop()).type, msg.deliveries))
+            self.assertTrue(await queue.ack(msg.id))
+
+    async def test_a_second_cancellation_does_not_lose_the_message(self):
+        storage = SlowStorage()
+        queue = ReliableQueue(SlowToPutBackQueue(), in_flight=storage)
+        await queue.push(Message(msg_type='test'))
+        popping = await self.pop_until_storing(storage, queue)
+
+        popping.cancel()
+        await asyncio.sleep(0.01)
+        popping.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await popping
+
+        self.assertEqual('test', (await queue.pop(timeout=1)).type)
+
+    def test_a_message_popped_while_the_application_shuts_down_is_delivered_later(self):
+        inner = SlowToPutBackQueue()
+
+        async def shut_down_while_popping():
+            storage = SlowStorage()
+            queue = ReliableQueue(inner, in_flight=storage)
+            await queue.push(Message(msg_type='test'))
+            await self.pop_until_storing(storage, queue)
+            # asyncio.run() cancels what is still running
+
+        asyncio.run(shut_down_while_popping())
+
+        self.assertEqual('test', asyncio.run(ReliableQueue(inner).pop()).type)
+
+    async def test_a_message_that_can_not_be_stored_in_flight_goes_back_to_the_queue(self):
+        storage = SlowStorage()
+        queue = ReliableQueue(in_flight=storage)
+        await queue.push(Message(msg_type='test'))
+
+        storage.down = True
+        with self.assertRaises(ConnectionError):
+            await queue.pop()
+        storage.down = False
+
+        self.assertEqual('test', (await queue.pop()).type)
+
+    async def test_a_message_that_can_be_neither_stored_nor_put_back_is_logged(self):
+        storage, backend = SlowStorage(), UnreliableBackendQueue()
+        queue = ReliableQueue(backend, in_flight=storage)
+        await queue.push(Message(msg_type='test'))
+        storage.down = backend.down = True
+
+        with self.assertLogs('eric_sse', level='ERROR') as logs:
+            with self.assertRaises(ConnectionError):
+                await queue.pop()
+
+        self.assertIn('lost', logs.output[0])
+
+
+class SuccessiveEventLoopsTestCase(TestCase):
+
+    def test_a_reliable_queue_can_be_used_from_several_event_loops(self):
+        queue = ReliableQueue(visibility_timeout=None)
+
+        async def pop_and_acknowledge_at_the_same_time():
+            await queue.push(Message(msg_type='test'))
+            msg = await queue.pop(timeout=1)
+            return sorted(await asyncio.gather(*[queue.ack(msg.id) for _ in range(3)]))
+
+        for _ in range(2):
+            self.assertEqual([False, False, True], asyncio.run(pop_and_acknowledge_at_the_same_time()))

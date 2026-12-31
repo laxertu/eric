@@ -1,7 +1,7 @@
 """
 Messaging patterns built on queues and :mod:`~eric_sse.handlers`.
 """
-import threading
+import asyncio
 import time
 import traceback
 from typing import Sequence
@@ -11,7 +11,7 @@ from eric_sse.handlers import QueuingErrorHandler, ListenerErrorHandler
 from eric_sse.message import MessageContract
 from eric_sse.queues import Queue, InMemoryQueue, _push_to_queues
 from eric_sse.exception import ItemNotFound
-from eric_sse.repository import KvStorage, InMemoryStorage
+from eric_sse.repository import KvStorage, InMemoryStorage, _KeyedLocks
 
 logger = eric_sse.get_logger()
 
@@ -99,16 +99,16 @@ class DeadLetterHandler(QueuingErrorHandler, ListenerErrorHandler):
         """The dead letter queue, e.g. to inspect or redeliver its messages."""
         return self.__queue
 
-    def handle_push_error(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
-        self._dead_letter(connection_id, msg, exception)
+    async def handle_push_error(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
+        await self._dead_letter(connection_id, msg, exception)
 
-    def handle_on_message_error(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
-        self._dead_letter(connection_id, msg, exception)
+    async def handle_on_message_error(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
+        await self._dead_letter(connection_id, msg, exception)
 
-    def _dead_letter(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
+    async def _dead_letter(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
         """Pushes **msg** to the dead letter queue, wrapped in a :class:`DeadLetter`. Override to change what is stored."""
         try:
-            self.__queue.push(DeadLetter(connection_id=connection_id, message=msg, error=repr(exception)))
+            await self.__queue.push(DeadLetter(connection_id=connection_id, message=msg, error=repr(exception)))
         except Exception as e:
             logger.debug(''.join(traceback.format_exception(type(e), e, e.__traceback__)))
             logger.error(f"Dead letter lost after {exception!r}: {e!r}")
@@ -158,14 +158,17 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
     """
     Reliable Queue pattern: a popped message isn't removed, it is moved to an in-flight storage until it is acknowledged.
 
-    * :meth:`pop` and :meth:`wait_pop` return a :class:`ReliableMessage`;
+    * :meth:`pop` returns a :class:`ReliableMessage`;
     * :meth:`ack` removes it for good, once it has been handled, e.g. when the client confirms it got it;
     * :meth:`nack` puts it back in the queue at once;
     * messages not acknowledged within **visibility_timeout** seconds are put back in the queue by :meth:`requeue_expired`,
-      that :meth:`pop` and :meth:`wait_pop` call before popping.
+      that :meth:`pop` calls before popping.
 
     Delivery is *at least once*: a message acknowledged after its visibility timeout may already have been put back,
     and is delivered again. Re-queued messages go to the end of the queue.
+
+    A message is never lost between the queue and the in-flight storage: if storing it fails, or :meth:`pop` is cancelled
+    meanwhile, it is put back in the queue.
 
     It wraps another queue, that keeps the messages waiting to be popped, and a :class:`~eric_sse.repository.KvStorage`
     for in-flight messages. With durable ones, unacknowledged messages survive a restart.
@@ -185,94 +188,97 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
         self.__queue: Queue[ReliableMessage, ReliableMessage] = queue if queue is not None else InMemoryQueue()
         self.__visibility_timeout = visibility_timeout
         self.__in_flight = in_flight if in_flight is not None else InMemoryStorage()
-        self.__lock = threading.Lock()
+        self.__locks = _KeyedLocks()  # By message id
 
     def __getstate__(self) -> dict:
         state = self.__dict__.copy()
-        del state['_ReliableQueue__lock']
+        del state['_ReliableQueue__locks']
         return state
 
     def __setstate__(self, state: dict) -> None:
         self.__dict__.update(state)
-        self.__lock = threading.Lock()
+        self.__locks = _KeyedLocks()  # By message id
 
-    def push(self, message: MessageContract) -> None:
+    async def push(self, message: MessageContract) -> None:
         """Pushes **message**, wrapped in a :class:`ReliableMessage` with a new id."""
-        self.__queue.push(ReliableMessage(eric_sse.generate_uuid(), message))
-
-    async def push_async(self, message: MessageContract) -> None:
-        await self.__queue.push_async(ReliableMessage(eric_sse.generate_uuid(), message))
+        await self.__queue.push(ReliableMessage(eric_sse.generate_uuid(), message))
 
     @classmethod
-    async def push_to_many_async(
-            cls, pushes: 'Sequence[tuple[ReliableQueue, MessageContract]]'
-    ) -> list[Exception | None]:
-        """Wrapped queues of the same class are pushed together, with their own :meth:`~eric_sse.queues.Queue.push_to_many_async`."""
+    async def push_to_many(cls, pushes: 'Sequence[tuple[ReliableQueue, MessageContract]]') -> list[Exception | None]:
+        """Wrapped queues of the same class are pushed together, with their own :meth:`~eric_sse.queues.Queue.push_to_many`."""
         return await _push_to_queues([
             (queue.__queue, ReliableMessage(eric_sse.generate_uuid(), message)) for queue, message in pushes
         ])
 
-    def pop(self, timeout: float = 0) -> ReliableMessage:
-        self.requeue_expired()
-        return self.__take(self.__queue.pop(timeout))
-
-    async def wait_pop(self, timeout: float) -> ReliableMessage:
-        self.requeue_expired()
-        return self.__take(await self.__queue.wait_pop(timeout))
-
-    def __take(self, queued: ReliableMessage) -> ReliableMessage:
+    async def pop(self, timeout: float = 0) -> ReliableMessage:
+        await self.requeue_expired()
+        queued = await self.__queue.pop(timeout)
         popped = ReliableMessage(queued.id, queued.message, queued.deliveries + 1)
         deadline = None if self.__visibility_timeout is None else time.time() + self.__visibility_timeout
-        with self.__lock:
-            self.__in_flight.upsert(popped.id, {'message': popped, 'deadline': deadline})
+        try:
+            await self.__locks.wait_free(popped.id)  # A nack() putting it back is about to delete its old entry
+            await self.__in_flight.upsert(popped.id, {'message': popped, 'deadline': deadline})
+        except (Exception, asyncio.CancelledError):
+            await self.__put_back(queued)
+            raise
         return popped
 
-    def __fetch_in_flight(self, message_id: str) -> ReliableMessage | None:
+    async def __put_back(self, queued: ReliableMessage) -> None:
         try:
-            return self.__in_flight.fetch_one(message_id)['message']
+            # Shielded, as another cancellation, e.g. a server shutting down after a client left, must not stop it
+            await asyncio.shield(self.__queue.push(queued))
+        except Exception as e:
+            logger.error(f'Message {queued.id} lost, it could be neither stored in flight nor put back: {e!r}')
+
+    async def __fetch_in_flight(self, message_id: str) -> ReliableMessage | None:
+        try:
+            return (await self.__in_flight.fetch_one(message_id))['message']
         except ItemNotFound:
             return None
 
-    def ack(self, message_id: str) -> bool:
+    async def ack(self, message_id: str) -> bool:
         """
         Acknowledges a popped message, that is removed for good.
 
         Returns False if it isn't in flight: unknown, already acknowledged, or put back in the queue.
         """
-        with self.__lock:
-            if self.__fetch_in_flight(message_id) is None:
+        async with self.__locks.of(message_id):
+            if await self.__fetch_in_flight(message_id) is None:
                 return False
-            self.__in_flight.delete(message_id)
+            await self.__in_flight.delete(message_id)
         return True
 
-    def nack(self, message_id: str) -> bool:
+    async def nack(self, message_id: str) -> bool:
         """
         Puts a popped message back in the queue at once.
 
         Returns False if it isn't in flight: unknown, already acknowledged, or put back in the queue.
         Errors of the wrapped queue are raised, and the message stays in flight.
         """
-        with self.__lock:
-            message = self.__fetch_in_flight(message_id)
+        async with self.__locks.of(message_id):
+            message = await self.__fetch_in_flight(message_id)
             if message is None:
                 return False
             # Pushed before deleting, so that a failure in between repeats the message instead of losing it. Under the
             # lock, or a consumer popping it meanwhile would have its new in-flight entry deleted.
-            self.__queue.push(message)
-            self.__in_flight.delete(message_id)
+            await self.__queue.push(message)
+            await self.__in_flight.delete(message_id)
         return True
 
-    def requeue_expired(self) -> int:
+    async def requeue_expired(self) -> int:
         """Puts back in the queue messages not acknowledged within the visibility timeout. Returns how many."""
         if self.__visibility_timeout is None:
             return 0
         now = time.time()
         expired = [
-            entry['message'].id for entry in self.__in_flight.fetch_by_prefix('')
+            entry['message'].id for entry in await self.__in_flight.fetch_by_prefix('')
             if entry['deadline'] is not None and entry['deadline'] <= now
         ]
-        return sum(1 for message_id in expired if self.nack(message_id))
+        requeued = 0
+        for message_id in expired:
+            requeued += await self.nack(message_id)
+        return requeued
 
-    def in_flight(self) -> list[ReliableMessage]:
+    async def in_flight(self) -> list[ReliableMessage]:
         """Popped messages not yet acknowledged."""
-        return [entry['message'] for entry in self.__in_flight.fetch_by_prefix('')]
+        return [entry['message'] for entry in await self.__in_flight.fetch_by_prefix('')]

@@ -144,42 +144,63 @@ class DataProcessingChannel(AbstractChannel[MIn, MOut]):
         Processes the messages in the queue of a given connection: runs its listener's
         :meth:`~DataProcessingListener.process` concurrently in the executor, and yields each message, adapted, as soon as it's processed. See **adapt** method.
 
+        It ends when it finds the queue empty. At most **max_workers** messages are taken from the queue at a time, so the
+        others are still there if the caller stops earlier. Those being processed go on, and their errors reach error
+        handlers.
+
         Raises a TypeError, leaving messages in the queue, if the listener is not a :class:`DataProcessingListener`.
 
         Errors are handled as by :meth:`~eric_sse.entities.AbstractChannel.wait_next`, in the channel's process:
         listener errors are logged and passed to error handlers, and the message is yielded anyway. Queue errors and a
-        :class:`~eric_sse.exception.StoppedListenerException` are re-raised after the messages already popped are
-        yielded, so they are not lost.
+        :class:`~eric_sse.exception.StoppedListenerException`, also when the listener is stopped meanwhile, are re-raised
+        after the messages already popped are yielded, so they are not lost.
         """
-        connection = self.get_connection(connection_id)
-        process = connection.listener.processor()
-        with self.executor_class(max_workers=self.max_workers) as executor:
-            loop = asyncio.get_running_loop()
-            tasks: list[asyncio.Task[MOut]] = []
-            pop_error: Exception | None = None
-            while True:
-                try:
-                    msg = await self._pop_next(connection.id)
-                except NoMessagesException:
-                    break
-                except Exception as e:
-                    pop_error = e
-                    break
-                tasks.append(loop.create_task(self.__process(executor, process, connection.id, msg)))
-
-            for task_done in asyncio.as_completed(tasks):
-                yield self.adapt(await task_done)
-
-            if pop_error is not None:
-                raise pop_error
-
-    async def __process(
-            self, executor: Executor, process: Callable[[MOut], None], connection_id: str, msg: MOut
-    ) -> MOut:
+        process = self.get_connection(connection_id).listener.processor()
+        loop = asyncio.get_running_loop()
+        executor = self.executor_class(max_workers=self.max_workers)
+        processing: set[asyncio.Task[MOut]] = set()
+        pop_error: Exception | None = None
+        go_on = True
         try:
-            await asyncio.get_running_loop().run_in_executor(executor, process, msg)
+            while True:
+                while go_on and len(processing) < self.max_workers:
+                    try:
+                        msg = await self._pop_next(connection_id)
+                    except NoMessagesException:
+                        go_on = False
+                    except Exception as e:
+                        pop_error = e
+                        go_on = False
+                    else:
+                        # Handed over before anything can cancel this generator, or the message would be lost
+                        handed_over = self.__hand_over(executor, process, msg)
+                        processing.add(loop.create_task(self.__processed(handed_over, connection_id, msg)))
+                if not processing:
+                    break
+                done, processing = await asyncio.wait(processing, return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    yield self.adapt(task.result())
+        finally:
+            executor.shutdown(wait=False)  # Waiting would block the event loop
+
+        if pop_error is not None:
+            raise pop_error
+
+    @staticmethod
+    def __hand_over(executor: Executor, process: Callable[[MOut], None], msg: MOut) -> asyncio.Future[None]:
+        loop = asyncio.get_running_loop()
+        try:
+            return loop.run_in_executor(executor, process, msg)
+        except Exception as e:  # E.g. a broken process pool: an error as those of the listener
+            refused = loop.create_future()
+            refused.set_exception(e)
+            return refused
+
+    async def __processed(self, handed_over: asyncio.Future[None], connection_id: str, msg: MOut) -> MOut:
+        try:
+            await handed_over
         except Exception as e:
-            self._on_listener_error(connection_id, msg, e)
+            await self._on_listener_error(connection_id, msg, e)
         return msg
 
     def adapt(self, msg: MOut) -> dict:

@@ -59,9 +59,9 @@ class SubscriptionHooksTestCase(IsolatedAsyncioTestCase):
         repository = ChannelRepositoryBuilder(RecordingChannel).build()
         channel = repository.create({})
         channel.add_connection()
-        repository.persist(channel)
+        await repository.persist(channel)
 
-        self.assertEqual([], repository.load_one(channel.id).events)
+        self.assertEqual([], (await repository.load_one(channel.id)).events)
 
 
 class RegisteredListener(MessageQueueListener):
@@ -86,9 +86,9 @@ class ListenerHooksTestCase(IsolatedAsyncioTestCase):
         repository = ChannelRepositoryBuilder(FakeChannel).listeners(RegisteredListener).build()
         channel = repository.create({})
         connection = channel.add_connection()
-        repository.persist(channel)
+        await repository.persist(channel)
 
-        loaded = repository.load_one(channel.id)
+        loaded = await repository.load_one(channel.id)
 
         self.assertEqual([channel, loaded], loaded.get_connection(connection.id).listener.channels)
 
@@ -143,16 +143,16 @@ class StreamHooksTestCase(IsolatedAsyncioTestCase):
     async def _stream_with_failing_queue(self, sut: RecordingChannel, fail_times: int):
         connection = sut.add_connection()
         queue = sut.get_connection(connection.id).queue
-        original_wait_pop = queue.wait_pop
+        original_pop = queue.pop
         failures = {'left': fail_times}
 
-        async def failing_wait_pop(timeout):
+        async def failing_pop(timeout=0):
             if failures['left'] > 0:
                 failures['left'] -= 1
                 raise RuntimeError('backend down')
-            return await original_wait_pop(timeout)
+            return await original_pop(timeout)
 
-        queue.wait_pop = failing_wait_pop
+        queue.pop = failing_pop
         await sut.dispatch(connection.id, Message(msg_type='test'))
         asyncio.get_running_loop().call_later(0.5, connection.listener.stop)
         return [type(m).__name__ if isinstance(m, Exception) else m.type async for m in sut.message_stream(connection.id)]

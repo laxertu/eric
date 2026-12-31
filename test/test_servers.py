@@ -208,7 +208,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
         await asyncio.sleep(0.1)
 
         # The first one was on its way when the server noticed
-        self.assertEqual(['1', '2', '3', '4'], self._queued(connection))
+        self.assertEqual(['1', '2', '3', '4'], await self._queued(connection))
 
     async def test_connection_of_a_watching_client_is_removed_after_it_leaves(self):
         reader, writer = await self._open_stream({'v': 'w', 'c': self.channel.id})
@@ -225,7 +225,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
     async def test_messages_wait_in_the_queue_for_a_client_that_does_not_read(self):
         connection, writer = await self._stream_without_reading(messages=200)
 
-        self.assertGreater(len(self._queued(connection)), 100)
+        self.assertGreater(len(await self._queued(connection)), 100)
         writer.close()
 
     async def test_shutdown_does_not_wait_for_a_client_that_does_not_read(self):
@@ -237,7 +237,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
 
     async def test_connection_error_of_a_queue_is_reported_to_the_client(self):
         class UnreachableQueue(InMemoryQueue):
-            def push(self, message):
+            async def push(self, message):
                 raise ConnectionError('backend down')
 
         channel = ChannelRepositoryBuilder(SSEChannel).queues(UnreachableQueue).build().create({})
@@ -263,11 +263,11 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
         return connection, writer
 
     @staticmethod
-    def _queued(connection) -> list[str]:
+    async def _queued(connection) -> list[str]:
         types = []
         while True:
             try:
-                types.append(connection.queue.pop().type)
+                types.append((await connection.queue.pop()).type)
             except NoMessagesException:
                 return types
 

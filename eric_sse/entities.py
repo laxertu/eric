@@ -1,7 +1,7 @@
 import asyncio
 import traceback
 from abc import ABC, abstractmethod
-from typing import AsyncIterable, Any, Callable, Iterable, TypeVar, Generic
+from typing import AsyncIterable, Any, Awaitable, Callable, Iterable, TypeVar, Generic
 
 import eric_sse
 from eric_sse.exception import InvalidConnectionException, NoMessagesException, InvalidChannelException, \
@@ -10,7 +10,7 @@ from eric_sse.handlers import QueuingErrorHandler, ListenerErrorHandler
 from eric_sse.listener import MessageQueueListener
 from eric_sse.connection import Connection, ConnectionsFactory, InMemoryConnectionsFactory
 from eric_sse.message import MIn, MOut
-from eric_sse.queues import InMemoryQueue, Queue, _push_to_queues
+from eric_sse.queues import Queue, _push_to_queues
 
 logger = eric_sse.get_logger()
 
@@ -22,12 +22,8 @@ MESSAGE_TYPE_END_OF_STREAM = '_eric_channel_eof'
 MESSAGE_TYPE_INTERNAL_ERROR = '_eric_error'
 
 
-def _pushes_in_memory(queue_class: type[Queue]) -> bool:
-    """Whether pushing to queues of this class never waits, so there is nothing to gain from pushing them together."""
-    return (
-        queue_class.push_to_many_async.__func__ is InMemoryQueue.push_to_many_async.__func__
-        and queue_class.push_to_many.__func__ is InMemoryQueue.push_to_many.__func__
-    )
+def _can_batch(queue_class: type[Queue]) -> bool:
+    return queue_class.push_to_many.__func__ is not Queue.push_to_many.__func__
 
 
 class _ConnectionManager(Generic[MIn, MOut]):
@@ -78,7 +74,8 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
     **Error handlers**: errors raised by queues and listeners are passed to the handlers registered with
     :meth:`add_queuing_error_handler` and :meth:`add_listener_error_handler`.
     Then they are either re-raised or, when the channel swallows them, logged.
-    An error raised by a handler is logged, and changes nothing else.
+    Handlers are awaited: the operation that failed ends after them. An error raised by a handler is logged, and changes
+    nothing else.
     Control flow exceptions, like :class:`~eric_sse.exception.NoMessagesException`, are neither logged nor handled.
 
     :param int stream_delay_seconds: Pause in seconds after each message delivered by :meth:`message_stream`. Can be used to limit its rate.
@@ -114,17 +111,17 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         logger.debug(''.join(traceback.format_exception(type(exception), exception, exception.__traceback__)))
         logger.error(exception)
 
-    def __call_handlers(self, handlers: list[_Handler], handle: Callable[[_Handler], None]) -> None:
+    async def __call_handlers(self, handlers: list[_Handler], handle: Callable[[_Handler], Awaitable[None]]) -> None:
         """Calls every handler: one that fails must affect neither delivery nor the other ones."""
         for handler in handlers:
             try:
-                handle(handler)
+                await handle(handler)
             except Exception as e:
                 logger.error(f'Error handler {type(handler).__name__} failed')
                 self.__log_error(e)
 
-    def __on_pop_error(self, connection_id: str, exception: Exception) -> None:
-        self.__call_handlers(
+    async def __on_pop_error(self, connection_id: str, exception: Exception) -> None:
+        await self.__call_handlers(
             self.__queuing_error_handlers, lambda handler: handler.handle_pop_error(connection_id, exception)
         )
 
@@ -144,17 +141,17 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         """
         connection = self.__running_connection(connection_id)
         try:
-            return await connection.queue.wait_pop(timeout)
+            return await connection.queue.pop(timeout)
         except NoMessagesException:
             raise
         except Exception as e:
-            self.__on_pop_error(connection_id, e)
+            await self.__on_pop_error(connection_id, e)
             raise
 
-    def _on_listener_error(self, connection_id: str, msg: MOut, exception: Exception) -> None:
+    async def _on_listener_error(self, connection_id: str, msg: MOut, exception: Exception) -> None:
         """Logs an error raised by a listener's ``on_message``, and passes it to error handlers."""
         self.__log_error(exception)
-        self.__call_handlers(
+        await self.__call_handlers(
             self.__listener_error_handlers,
             lambda handler: handler.handle_on_message_error(connection_id, msg, exception)
         )
@@ -351,22 +348,22 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         connection = self.__running_connection(connection_id)
         # Not through _pop_next(): one more coroutine would make every delivery in memory about 25% slower
         try:
-            msg = await connection.queue.wait_pop(timeout)
+            msg = await connection.queue.pop(timeout)
         except NoMessagesException:
             raise
         except Exception as e:
-            self.__on_pop_error(connection_id, e)
+            await self.__on_pop_error(connection_id, e)
             raise
         try:
             await connection.listener.on_message(msg)
         except Exception as e:  # Not CancelledError, that is a BaseException
-            self._on_listener_error(connection_id, msg, e)
+            await self._on_listener_error(connection_id, msg, e)
         return msg
 
     async def dispatch(self, connection_id: str, msg: MIn) -> None:
         """
         Adds a message to the connection's queue, unless :meth:`before_dispatch` drops it, without blocking the event loop
-        while the message is pushed. It never waits for the listener. Hooks and error handlers run on the event loop.
+        while the message is pushed. It never waits for the listener.
 
         Queue errors are re-raised after error handlers.
 
@@ -378,9 +375,9 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         if to_push is None:
             return
         try:
-            await connection.queue.push_async(to_push)
+            await connection.queue.push(to_push)
         except Exception as e:
-            self.__on_push_error(connection.id, to_push, e)
+            await self.__on_push_error(connection.id, to_push, e)
             raise
         logger.debug(f"Dispatched {to_push} to {connection.id}")
 
@@ -390,8 +387,8 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
             logger.debug(f"Message dropped for {connection.id}")
         return to_push
 
-    def __on_push_error(self, connection_id: str, msg: MIn, exception: Exception) -> None:
-        self.__call_handlers(
+    async def __on_push_error(self, connection_id: str, msg: MIn, exception: Exception) -> None:
+        await self.__call_handlers(
             self.__queuing_error_handlers, lambda handler: handler.handle_push_error(connection_id, msg, exception)
         )
 
@@ -400,38 +397,42 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         Enqueue a message to the connections registered when it starts, without blocking the event loop. A queue error is
         logged, and doesn't stop delivery to the other ones. Connections can be added or removed meanwhile.
 
-        In memory queues are pushed one by one. The others are pushed at the end, after calling :meth:`before_dispatch`
-        for all the connections, with one :meth:`~eric_sse.queues.Queue.push_to_many_async` call per queue class.
+        Queues whose class overrides :meth:`~eric_sse.queues.Queue.push_to_many` are pushed together at the end, after
+        calling :meth:`before_dispatch` for all the connections. The others are pushed one by one.
 
         Messages broadcast one after the other are kept in order, those broadcast at the same time may not. If it is
         cancelled, each connection may have got the message or not.
         """
-        pushes: list[tuple[Connection, MIn]] = []
-        queue_class, in_memory = None, False
-        try:
-            for connection in list(self.__connection_manager.get_connections()):
+        to_batch: list[tuple[Connection, MIn]] = []
+        queue_class, batched = None, False
+        hook_error: Exception | None = None
+        for connection in list(self.__connection_manager.get_connections()):
+            try:
                 to_push = self.__before_dispatch(connection, msg)
-                if to_push is None:
-                    continue
-                if type(connection.queue) is not queue_class:  # Usually all the queues are of the same class
-                    queue_class = type(connection.queue)
-                    in_memory = _pushes_in_memory(queue_class)
-                if not in_memory:
-                    pushes.append((connection, to_push))
-                    continue
-                try:
-                    connection.queue.push(to_push)
-                except Exception as e:
-                    self.__on_broadcast_error(connection.id, to_push, e)
-                else:
-                    logger.debug(f"Dispatched {to_push} to {connection.id}")
-        finally:
-            # Also if the hook fails: the connections it accepted get their message
-            if pushes:
-                await self.__push_together(pushes)
+            except Exception as e:
+                hook_error = e  # Raised at the end: the connections already accepted get their message
+                break
+            if to_push is None:
+                continue
+            if type(connection.queue) is not queue_class:  # Usually all the queues are of the same class
+                queue_class = type(connection.queue)
+                batched = _can_batch(queue_class)
+            if batched:
+                to_batch.append((connection, to_push))
+                continue
+            try:
+                await connection.queue.push(to_push)
+            except Exception as e:
+                await self.__on_broadcast_error(connection.id, to_push, e)
+            else:
+                logger.debug(f"Dispatched {to_push} to {connection.id}")
+        if to_batch:
+            await self.__push_together(to_batch)
+        if hook_error is not None:
+            raise hook_error
 
-    def __on_broadcast_error(self, connection_id: str, msg: MIn, exception: Exception) -> None:
-        self.__on_push_error(connection_id, msg, exception)
+    async def __on_broadcast_error(self, connection_id: str, msg: MIn, exception: Exception) -> None:
+        await self.__on_push_error(connection_id, msg, exception)
         self.__log_error(exception)
 
     async def __push_together(self, pushes: list[tuple[Connection, MIn]]) -> None:
@@ -440,7 +441,7 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
             if error is None:
                 logger.debug(f"Dispatched {msg} to {connection.id}")
             else:
-                self.__on_broadcast_error(connection.id, msg, error)
+                await self.__on_broadcast_error(connection.id, msg, error)
 
     def get_connection(self, connection_id: str) -> Connection:
         """Raises an :class:`~eric_sse.exception.InvalidConnectionException` if the channel has no such connection."""

@@ -1,18 +1,19 @@
 import asyncio
 import time
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.connection import Connection
 from eric_sse.entities import AbstractChannel
+from eric_sse.contracts.base import AsyncContract
 from eric_sse.exception import NoMessagesException
 from eric_sse.message import Message
 from eric_sse.queue_patterns import ReliableMessage
 from eric_sse.repository import ChannelRepository
 
 
-class ReliableQueueContract(ABC):
+class ReliableQueueContract(AsyncContract):
     """
     Use cases every :class:`~eric_sse.queue_patterns.ReliableQueue` setup has to satisfy, whatever its inner queue
     and in-flight storage.
@@ -58,7 +59,7 @@ class ReliableQueueContract(ABC):
 
         self.assertIsInstance(msg, ReliableMessage)
         self.assertEqual(('test', 'hello', 1), (msg.type, msg.payload, msg.deliveries))
-        self.assertEqual([msg.id], [m.id for m in connection.queue.in_flight()])
+        self.assertEqual([msg.id], [m.id for m in await connection.queue.in_flight()])
         with self.assertRaises(NoMessagesException):
             await channel.wait_next(connection.id, 0)
 
@@ -68,11 +69,11 @@ class ReliableQueueContract(ABC):
         await channel.dispatch(connection.id, Message(msg_type='test'))
         msg = await channel.wait_next(connection.id, 0)
 
-        self.assertTrue(queue.ack(msg.id))
+        self.assertTrue(await queue.ack(msg.id))
 
-        self.assertFalse(queue.ack(msg.id))
-        self.assertEqual([], queue.in_flight())
-        self.assertEqual(0, queue.requeue_expired())
+        self.assertFalse(await queue.ack(msg.id))
+        self.assertEqual([], await queue.in_flight())
+        self.assertEqual(0, await queue.requeue_expired())
         with self.assertRaises(NoMessagesException):
             await channel.wait_next(connection.id, 0)
 
@@ -83,19 +84,19 @@ class ReliableQueueContract(ABC):
         await channel.dispatch(connection.id, Message(msg_type='second'))
         first = await channel.wait_next(connection.id, 0)
 
-        self.assertTrue(queue.nack(first.id))
+        self.assertTrue(await queue.nack(first.id))
 
-        self.assertFalse(queue.nack(first.id))
+        self.assertFalse(await queue.nack(first.id))
         self.assertEqual('second', (await channel.wait_next(connection.id, 0)).type)
         redelivered = await channel.wait_next(connection.id, 0)
         self.assertEqual((first.id, 'first', 2), (redelivered.id, redelivered.type, redelivered.deliveries))
 
-    def test_unknown_messages_cannot_be_acknowledged_or_rejected(self: 'ReliableQueueContract | IsolatedAsyncioTestCase'):
+    async def test_unknown_messages_cannot_be_acknowledged_or_rejected(self: 'ReliableQueueContract | IsolatedAsyncioTestCase'):
         _, channel, connection = self._subscribe()
         queue = connection.queue
 
-        self.assertFalse(queue.ack('unknown'))
-        self.assertFalse(queue.nack('unknown'))
+        self.assertFalse(await queue.ack('unknown'))
+        self.assertFalse(await queue.nack('unknown'))
 
     async def test_message_not_acknowledged_in_time_is_delivered_again(self: 'ReliableQueueContract | IsolatedAsyncioTestCase'):
         _, channel, connection = self._subscribe(visibility_timeout=0.01)
@@ -114,9 +115,9 @@ class ReliableQueueContract(ABC):
         msg = await channel.wait_next(connection.id, 0)
         time.sleep(0.02)
 
-        self.assertEqual(1, queue.requeue_expired())
+        self.assertEqual(1, await queue.requeue_expired())
 
-        self.assertFalse(queue.ack(msg.id))
+        self.assertFalse(await queue.ack(msg.id))
         self.assertEqual(msg.id, (await channel.wait_next(connection.id, 0)).id)
 
     async def test_message_within_visibility_timeout_stays_in_flight(self: 'ReliableQueueContract | IsolatedAsyncioTestCase'):
@@ -125,8 +126,8 @@ class ReliableQueueContract(ABC):
         await channel.dispatch(connection.id, Message(msg_type='test'))
         await channel.wait_next(connection.id, 0)
 
-        self.assertEqual(0, queue.requeue_expired())
-        self.assertEqual(1, len(queue.in_flight()))
+        self.assertEqual(0, await queue.requeue_expired())
+        self.assertEqual(1, len(await queue.in_flight()))
 
     async def test_without_visibility_timeout_only_rejection_redelivers(self: 'ReliableQueueContract | IsolatedAsyncioTestCase'):
         _, channel, connection = self._subscribe(visibility_timeout=None)
@@ -134,9 +135,9 @@ class ReliableQueueContract(ABC):
         await channel.dispatch(connection.id, Message(msg_type='test'))
         msg = await channel.wait_next(connection.id, 0)
 
-        self.assertEqual(0, queue.requeue_expired())
+        self.assertEqual(0, await queue.requeue_expired())
 
-        self.assertTrue(queue.nack(msg.id))
+        self.assertTrue(await queue.nack(msg.id))
         self.assertEqual(msg.id, (await channel.wait_next(connection.id, 0)).id)
 
     async def test_waiting_listener_receives_message_dispatched_later(self: 'ReliableQueueContract | IsolatedAsyncioTestCase'):
@@ -148,7 +149,7 @@ class ReliableQueueContract(ABC):
         msg = await waiting
 
         self.assertEqual(('test', 1), (msg.type, msg.deliveries))
-        self.assertEqual([msg.id], [m.id for m in connection.queue.in_flight()])
+        self.assertEqual([msg.id], [m.id for m in await connection.queue.in_flight()])
 
     async def test_waiting_listener_receives_message_not_acknowledged_in_time(self: 'ReliableQueueContract | IsolatedAsyncioTestCase'):
         _, channel, connection = self._subscribe(visibility_timeout=0.01)
@@ -163,11 +164,11 @@ class ReliableQueueContract(ABC):
         await channel.dispatch(connection.id, Message(msg_type='first'))
         await channel.dispatch(connection.id, Message(msg_type='second'))
         first = await channel.wait_next(connection.id, 0)
-        repository.persist(channel)
+        await repository.persist(channel)
 
-        loaded = repository.load_one(channel.id)
+        loaded = await repository.load_one(channel.id)
         loaded_connection = loaded.get_connection(connection.id)
         loaded_connection.listener.start()
 
-        self.assertTrue(loaded_connection.queue.ack(first.id))
+        self.assertTrue(await loaded_connection.queue.ack(first.id))
         self.assertEqual('second', (await loaded.wait_next(connection.id, 0)).type)
