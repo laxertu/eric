@@ -1,5 +1,5 @@
 """Storages and queues can work on many items at once: channels and repositories use it when they can."""
-from unittest import TestCase
+from unittest import IsolatedAsyncioTestCase, TestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.connection import Connection
@@ -117,7 +117,7 @@ class LoadingAChannel(TestCase):
         self.assertEqual({'a': 'value changed'}, Queues(storage).load_many(['a']))
 
 
-class Broadcasting(TestCase):
+class Broadcasting(IsolatedAsyncioTestCase):
 
     def setUp(self):
         BatchQueue.batches = []
@@ -125,17 +125,17 @@ class Broadcasting(TestCase):
         self.channel = SSEChannel()
         self.channel.add_queuing_error_handler(self.errors)
 
-    def test_queues_of_the_same_class_are_pushed_together(self):
+    async def test_queues_of_the_same_class_are_pushed_together(self):
         batched = [connect(self.channel, BatchQueue()) for _ in range(3)]
         other = connect(self.channel, InMemoryQueue())
 
-        self.channel.broadcast(Message(msg_type='test'))
+        await self.channel.broadcast(Message(msg_type='test'))
 
         self.assertEqual([3], BatchQueue.batches)
         for connection in [*batched, other]:
-            self.assertEqual('test', self.channel.deliver_next(connection.id).type)
+            self.assertEqual('test', (await self.channel.wait_next(connection.id, 0)).type)
 
-    def test_queues_that_can_not_batch_keep_the_order_of_hooks_and_pushes(self):
+    async def test_queues_that_can_not_batch_keep_the_order_of_hooks_and_pushes(self):
         steps = []
 
         class Queue(InMemoryQueue):
@@ -152,28 +152,28 @@ class Broadcasting(TestCase):
         for _ in range(2):
             connect(channel, Queue())
 
-        channel.broadcast(Message(msg_type='test'))
+        await channel.broadcast(Message(msg_type='test'))
 
         self.assertEqual(['hook', 'push', 'hook', 'push'], steps)
 
-    def test_only_the_queues_that_failed_are_reported(self):
+    async def test_only_the_queues_that_failed_are_reported(self):
         healthy, broken = connect(self.channel, BatchQueue()), connect(self.channel, BatchQueue(fails=True))
 
-        self.channel.broadcast(Message(msg_type='test'))
+        await self.channel.broadcast(Message(msg_type='test'))
 
-        self.assertEqual('test', self.channel.deliver_next(healthy.id).type)
+        self.assertEqual('test', (await self.channel.wait_next(healthy.id, 0)).type)
         self.assertEqual([('push', broken.id, 'test', 'push failed')], self.errors.events)
 
-    def test_a_batch_that_fails_as_a_whole_does_not_stop_the_others(self):
+    async def test_a_batch_that_fails_as_a_whole_does_not_stop_the_others(self):
         broken = connect(self.channel, BackendDownQueue())
         healthy = connect(self.channel, InMemoryQueue())
 
-        self.channel.broadcast(Message(msg_type='test'))
+        await self.channel.broadcast(Message(msg_type='test'))
 
-        self.assertEqual('test', self.channel.deliver_next(healthy.id).type)
+        self.assertEqual('test', (await self.channel.wait_next(healthy.id, 0)).type)
         self.assertEqual([('push', broken.id, 'test', 'backend down')], self.errors.events)
 
-    def test_messages_changed_or_dropped_by_the_hook_are_respected(self):
+    async def test_messages_changed_or_dropped_by_the_hook_are_respected(self):
         class PersonalChannel(SSEChannel):
             def before_dispatch(self, connection_id, msg):
                 return None if connection_id == dropped.id else Message(msg.type, connection_id)
@@ -181,12 +181,12 @@ class Broadcasting(TestCase):
         channel = PersonalChannel()
         dropped, first, second = [connect(channel, BatchQueue()) for _ in range(3)]
 
-        channel.broadcast(Message(msg_type='test'))
+        await channel.broadcast(Message(msg_type='test'))
 
         self.assertEqual([2], BatchQueue.batches)
-        self.assertEqual([first.id, second.id], [channel.deliver_next(c.id).payload for c in (first, second)])
+        self.assertEqual([first.id, second.id], [(await channel.wait_next(c.id, 0)).payload for c in (first, second)])
 
-    def test_a_hook_that_fails_does_not_lose_the_messages_already_accepted(self):
+    async def test_a_hook_that_fails_does_not_lose_the_messages_already_accepted(self):
         class FailingChannel(SSEChannel):
             def before_dispatch(self, connection_id, msg):
                 if connection_id == refused.id:
@@ -197,6 +197,6 @@ class Broadcasting(TestCase):
         accepted, refused = [connect(channel, BatchQueue()) for _ in range(2)]
 
         with self.assertRaises(ValueError):
-            channel.broadcast(Message(msg_type='test'))
+            await channel.broadcast(Message(msg_type='test'))
 
-        self.assertEqual('test', channel.deliver_next(accepted.id).type)
+        self.assertEqual('test', (await channel.wait_next(accepted.id, 0)).type)

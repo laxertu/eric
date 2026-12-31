@@ -26,7 +26,7 @@ class RecordingListener(MessageQueueListener):
         self.received = []
         self.channels = []
 
-    def on_message(self, msg: MessageContract) -> None:
+    async def on_message(self, msg: MessageContract) -> None:
         self.received.append(msg.type)
 
     def on_registered(self, channel, connection_id) -> None:
@@ -101,11 +101,11 @@ class ProfiledQueueTestCase(IsolatedAsyncioTestCase):
 
 class ProfiledListenerTestCase(IsolatedAsyncioTestCase):
 
-    def test_delegates_and_counts(self):
+    async def test_delegates_and_counts(self):
         inner = RecordingListener()
         listener = ProfiledListener(inner)
 
-        listener.on_message(Message(msg_type='test'))
+        await listener.on_message(Message(msg_type='test'))
         listener.start()
 
         self.assertIs(inner, listener.listener)
@@ -116,11 +116,11 @@ class ProfiledListenerTestCase(IsolatedAsyncioTestCase):
         self.assertFalse(inner.is_running())
         self.assertEqual(1, listener.on_message_stats.calls)
 
-    def test_failing_on_message_is_counted_and_raises(self):
+    async def test_failing_on_message_is_counted_and_raises(self):
         listener = ProfiledListener(BrokenListener())
 
         with self.assertRaises(RuntimeError):
-            listener.on_message(Message(msg_type='test'))
+            await listener.on_message(Message(msg_type='test'))
 
         self.assertEqual(1, listener.on_message_stats.calls)
 
@@ -137,15 +137,13 @@ class ProfiledChannelTestCase(IsolatedAsyncioTestCase):
         listener.start()
 
         for i in range(10):
-            channel.dispatch(connection.id, Message(msg_type=str(i)))
-        for _ in range(5):
-            channel.deliver_next(connection.id)
-        for _ in range(5):
+            await channel.dispatch(connection.id, Message(msg_type=str(i)))
+        for _ in range(10):
             await channel.wait_next(connection.id, timeout=1)
 
         self.assertEqual([channel], inner.channels)
         self.assertEqual([str(i) for i in range(10)], inner.received)
-        self.assertEqual((10, 5, 5), (queue.push_stats.calls, queue.pop_stats.calls, queue.wait_pop_stats.calls))
+        self.assertEqual((10, 10), (queue.push_stats.calls, queue.wait_pop_stats.calls))
         self.assertEqual(10, listener.on_message_stats.calls)
 
 
@@ -163,8 +161,8 @@ class ProfiledBuilderTestCase(IsolatedAsyncioTestCase):
 
         for connection in connections:
             connection.listener.start()
-        channel.broadcast(Message(msg_type='test'))
+        await channel.broadcast(Message(msg_type='test'))
         for connection in connections:
-            channel.deliver_next(connection.id)
+            await channel.wait_next(connection.id, 0)
 
         self.assertEqual([1, 1], [connection.listener.on_message_stats.calls for connection in connections])

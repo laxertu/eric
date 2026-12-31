@@ -4,11 +4,12 @@ Messaging patterns built on queues and :mod:`~eric_sse.handlers`.
 import threading
 import time
 import traceback
+from typing import Sequence
 
 import eric_sse
 from eric_sse.handlers import QueuingErrorHandler, ListenerErrorHandler
 from eric_sse.message import MessageContract
-from eric_sse.queues import Queue, InMemoryQueue
+from eric_sse.queues import Queue, InMemoryQueue, _push_to_queues
 from eric_sse.exception import ItemNotFound
 from eric_sse.repository import KvStorage, InMemoryStorage
 
@@ -22,7 +23,7 @@ class DeadLetter(MessageContract):
     It wraps the original message: :attr:`id`, :attr:`type` and :attr:`payload` are the original ones,
     and :attr:`message` keeps its class, e.g. a :class:`~eric_sse.message.SignedMessage` with its sender.
 
-    To redeliver it: ``channel.dispatch(dead_letter.connection_id, dead_letter.message)``.
+    To redeliver it: ``await channel.dispatch(dead_letter.connection_id, dead_letter.message)``.
 
     :param str connection_id: Id of the connection the message was meant for.
     :param ~eric_sse.message.MessageContract message: The original message.
@@ -201,6 +202,15 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
 
     async def push_async(self, message: MessageContract) -> None:
         await self.__queue.push_async(ReliableMessage(eric_sse.generate_uuid(), message))
+
+    @classmethod
+    async def push_to_many_async(
+            cls, pushes: 'Sequence[tuple[ReliableQueue, MessageContract]]'
+    ) -> list[Exception | None]:
+        """Wrapped queues of the same class are pushed together, with their own :meth:`~eric_sse.queues.Queue.push_to_many_async`."""
+        return await _push_to_queues([
+            (queue.__queue, ReliableMessage(eric_sse.generate_uuid(), message)) for queue, message in pushes
+        ])
 
     def pop(self, timeout: float = 0) -> ReliableMessage:
         self.requeue_expired()

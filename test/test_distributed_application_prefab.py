@@ -4,10 +4,10 @@ from unittest import IsolatedAsyncioTestCase
 from eric_sse.connection import Connection
 from eric_sse.contracts.doubles import RecordingListenerErrorHandler
 from eric_sse.message import MessageContract, Message
-from eric_sse.prefabs import SimpleDistributedApplicationChannel, SimpleDistributedApplicationListener, DataProcessingChannel
+from eric_sse.prefabs import SimpleDistributedApplicationChannel, SimpleDistributedApplicationListener, DataProcessingChannel, \
+    DataProcessingListener
 
 
-from test.mock.listener import MessageQueueListenerMock
 from test.test_handlers import ListQueue, PicklingStorage
 
 
@@ -42,10 +42,10 @@ class DistributedListenerTestCase(IsolatedAsyncioTestCase):
 
 
         # Bob says hello to Alice
-        bob.listener.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hello!'))
+        await bob.listener.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hello!'))
 
         # Alice will stop after having answered to Bob
-        bob.listener.dispatch_to(alice.id, Message(msg_type='stop'))
+        await bob.listener.dispatch_to(alice.id, Message(msg_type='stop'))
 
         types = [m['event'] async for m in ssc.message_stream(alice.id)]
         self.assertEqual(['hello', 'stop'], types)
@@ -58,9 +58,9 @@ class DistributedListenerTestCase(IsolatedAsyncioTestCase):
         alice = await self.create_listener(channel)
         bob = await self.create_listener(channel)
 
-        bob.listener.dispatch_to(alice.id, Message(msg_type='hello', msg_id='order-1'))
+        await bob.listener.dispatch_to(alice.id, Message(msg_type='hello', msg_id='order-1'))
 
-        self.assertEqual('order-1', channel.deliver_next(alice.id).id)
+        self.assertEqual('order-1', (await channel.wait_next(alice.id, 0)).id)
 
 
 class SetActionTestCase(IsolatedAsyncioTestCase):
@@ -81,14 +81,14 @@ class ActionErrorsTestCase(IsolatedAsyncioTestCase):
         self.connection = self.channel.register_listener(self.listener)
         self.listener.start()
 
-    def deliver(self, msg_type: str):
-        self.listener.dispatch_to(self.connection.id, Message(msg_type=msg_type, msg_payload={}))
-        self.channel.deliver_next(self.connection.id)
+    async def deliver(self, msg_type: str):
+        await self.listener.dispatch_to(self.connection.id, Message(msg_type=msg_type, msg_payload={}))
+        await self.channel.wait_next(self.connection.id, 0)
 
     async def test_key_error_raised_by_an_action_reaches_error_handlers(self):
         self.listener.set_action('order', lambda m: [Message(msg_type='ack', msg_payload=m.payload['order_id'])])
 
-        self.deliver('order')
+        await self.deliver('order')
 
         self.assertEqual([('on_message', self.connection.id, 'order', "'order_id'")], self.errors.events)
 
@@ -98,26 +98,31 @@ class ActionErrorsTestCase(IsolatedAsyncioTestCase):
 
         self.listener.set_action('order', order_response)
 
-        self.deliver('order')
+        await self.deliver('order')
 
         self.assertEqual([('on_message', self.connection.id, 'order', "'order_id'")], self.errors.events)
 
     async def test_unknown_action_is_ignored(self):
-        self.deliver('unknown')
+        await self.deliver('unknown')
 
         self.assertEqual([], self.errors.events)
         self.assertTrue(self.listener.is_running())
 
 
+class IgnoringListener(DataProcessingListener):
+    def process(self, msg: MessageContract) -> None:
+        pass
+
+
 class DataProcessingChannelTestCase(IsolatedAsyncioTestCase):
     async def test_channel(self):
         channel = DataProcessingChannel(stream_delay_seconds=0, max_workers=2)
-        listener = MessageQueueListenerMock()
+        listener = IgnoringListener()
         connection = channel.register_listener(listener)
 
-        channel.dispatch(connection.id, Message(msg_type='test1'))
-        channel.dispatch(connection.id, Message(msg_type='test2'))
-        channel.dispatch(connection.id, Message(msg_type='test3'))
+        await channel.dispatch(connection.id, Message(msg_type='test1'))
+        await channel.dispatch(connection.id, Message(msg_type='test2'))
+        await channel.dispatch(connection.id, Message(msg_type='test3'))
 
         listener.start()
         types = {m['event'] async for m in channel.process_queue(connection.id)}
@@ -129,7 +134,7 @@ class ListenerChannelTestCase(IsolatedAsyncioTestCase):
     async def test_dispatch_without_channel_raises_a_clear_error(self):
         from eric_sse.exception import InvalidChannelException
         with self.assertRaises(InvalidChannelException):
-            SimpleDistributedApplicationListener().dispatch_to('receiver', Message(msg_type='hello'))
+            await SimpleDistributedApplicationListener().dispatch_to('receiver', Message(msg_type='hello'))
 
     async def test_channel_is_set_on_created_and_loaded_listeners(self):
         from eric_sse.builder import ChannelRepositoryBuilder
@@ -147,8 +152,8 @@ class ListenerChannelTestCase(IsolatedAsyncioTestCase):
         loaded_alice = loaded.get_connection(alice.id).listener
         loaded_alice.set_action('hello', hello_response)
         loaded_bob = loaded.get_connection(bob.id).listener
-        loaded_bob.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hi'))
-        loaded_bob.dispatch_to(alice.id, Message(msg_type='stop'))
+        await loaded_bob.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hi'))
+        await loaded_bob.dispatch_to(alice.id, Message(msg_type='stop'))
 
         types = [m['event'] async for m in loaded.message_stream(alice.id)]
         self.assertEqual(['hello', 'stop'], types)
@@ -174,8 +179,8 @@ class SerialisedListenerTestCase(IsolatedAsyncioTestCase):
 
         repository.persist(channel)
         loaded = repository.load_one(channel.id)
-        loaded.get_connection(bob.id).listener.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hi'))
-        loaded.deliver_next(alice.id)
+        await loaded.get_connection(bob.id).listener.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hi'))
+        await loaded.wait_next(alice.id, 0)
 
         answer = loaded.get_connection(bob.id).queue.pop()
         self.assertEqual(('hello_ack', 'hi!', alice.id), (answer.type, answer.payload, answer.sender_id))
@@ -191,7 +196,7 @@ class SerialisedListenerTestCase(IsolatedAsyncioTestCase):
 
         self.assertEqual(before, len(serialised))
         with self.assertRaises(InvalidChannelException):
-            pickle.loads(serialised).dispatch_to('receiver', Message(msg_type='hello'))
+            await pickle.loads(serialised).dispatch_to('receiver', Message(msg_type='hello'))
 
 
 class DistributedListenerOnAnyChannelTestCase(IsolatedAsyncioTestCase):
@@ -204,7 +209,7 @@ class DistributedListenerOnAnyChannelTestCase(IsolatedAsyncioTestCase):
         bob_connection = channel.register_listener(bob)
         bob.start()
 
-        alice.dispatch_to(bob_connection.id, Message(msg_type='hello'))
+        await alice.dispatch_to(bob_connection.id, Message(msg_type='hello'))
 
-        received = channel.deliver_next(bob_connection.id)
+        received = await channel.wait_next(bob_connection.id, 0)
         self.assertEqual(('hello', alice_connection.id), (received.type, received.sender_id))

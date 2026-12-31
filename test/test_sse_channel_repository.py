@@ -1,4 +1,4 @@
-from unittest import TestCase
+from unittest import IsolatedAsyncioTestCase, TestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 
@@ -151,20 +151,20 @@ class TestSSEChannelRepository(TestCase):
 
 
 
-class TestSSEChannelRepositoryBuiltByBuilder(TestCase):
+class TestSSEChannelRepositoryBuiltByBuilder(IsolatedAsyncioTestCase):
 
-    def test_channel_created_outside_repository_survives_reload(self):
+    async def test_channel_created_outside_repository_survives_reload(self):
         sut = ChannelRepositoryBuilder(SSEChannel).build()
 
         channel = SSEChannel(retry_timeout_milliseconds=42)
         connection = channel.add_connection()
-        channel.dispatch(connection.id, Message(msg_type='test', msg_payload='hi'))
+        await channel.dispatch(connection.id, Message(msg_type='test', msg_payload='hi'))
         sut.persist(channel)
 
         loaded = sut.load_one(channel.id)
         self.assertEqual(42, loaded.retry_timeout_milliseconds)
         loaded.get_connection(connection.id).listener.start()
-        self.assertEqual('hi', loaded.deliver_next(connection.id).payload)
+        self.assertEqual('hi', (await loaded.wait_next(connection.id, 0)).payload)
 
 
 class TestKvRepositories(TestCase):

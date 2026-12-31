@@ -1,4 +1,4 @@
-from unittest import TestCase
+from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.exception import ItemNotFound
@@ -18,7 +18,7 @@ class MyQueue(InMemoryQueue):
     pass
 
 
-class ChannelRepositoryBuilderTestCase(TestCase):
+class ChannelRepositoryBuilderTestCase(IsolatedAsyncioTestCase):
 
     def test_defaults(self):
         sut = ChannelRepositoryBuilder(SSEChannel).build()
@@ -132,7 +132,7 @@ class ChannelRepositoryBuilderTestCase(TestCase):
         sut = ChannelRepositoryBuilder(SSEChannel).listeners().listeners_repository(custom).build()
         self.assertIsInstance(sut.create({}).add_connection().listener, MyListener)
 
-    def test_repositories_sharing_a_storage(self):
+    async def test_repositories_sharing_a_storage(self):
         """Two builds over the same storage simulate producer and consumer sides of an application."""
         storage = InMemoryStorage()
         builder = ChannelRepositoryBuilder(SSEChannel, storage)
@@ -144,11 +144,11 @@ class ChannelRepositoryBuilderTestCase(TestCase):
         producer.persist(channel)
 
         # No persist after dispatch: queues hold their messages (InMemoryStorage shares queue references)
-        producer.load_one(channel.id).dispatch(connection.id, Message(msg_type='test', msg_payload='hi'))
+        await producer.load_one(channel.id).dispatch(connection.id, Message(msg_type='test', msg_payload='hi'))
 
         loaded = consumer.load_one(channel.id)
         loaded.get_connection(connection.id).listener.start()
-        self.assertEqual('hi', loaded.deliver_next(connection.id).payload)
+        self.assertEqual('hi', (await loaded.wait_next(connection.id, 0)).payload)
 
         consumer.delete(channel.id)
         with self.assertRaises(ItemNotFound):

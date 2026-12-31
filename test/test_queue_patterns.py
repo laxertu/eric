@@ -40,29 +40,29 @@ def subscribe(channel: SSEChannel) -> Connection:
 
 class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
 
-    def test_message_that_cannot_be_queued_is_dead_lettered_and_the_error_raised(self):
+    async def test_message_that_cannot_be_queued_is_dead_lettered_and_the_error_raised(self):
         dead_letters = DeadLetterHandler()
         channel = build_channels(dead_letters, queue_factory=BrokenQueue).create({})
         connection = subscribe(channel)
 
         with self.assertRaises(RuntimeError):
-            channel.dispatch(connection.id, Message(msg_type='test', msg_payload='hello'))
+            await channel.dispatch(connection.id, Message(msg_type='test', msg_payload='hello'))
 
         dead_letter = dead_letters.queue.pop()
         self.assertEqual(connection.id, dead_letter.connection_id)
         self.assertEqual(('test', 'hello'), (dead_letter.type, dead_letter.payload))
         self.assertEqual("RuntimeError('push failed')", dead_letter.error)
 
-    def test_broadcast_dead_letters_only_messages_that_cannot_be_queued(self):
+    async def test_broadcast_dead_letters_only_messages_that_cannot_be_queued(self):
         dead_letters = DeadLetterHandler()
         channel = build_channels(dead_letters).create({})
         healthy = subscribe(channel)
         broken = Connection(listener=MessageQueueListener(), queue=BrokenQueue())
         channel.register_connection(broken)
 
-        channel.broadcast(Message(msg_type='test'))
+        await channel.broadcast(Message(msg_type='test'))
 
-        self.assertEqual('test', channel.deliver_next(healthy.id).type)
+        self.assertEqual('test', (await channel.wait_next(healthy.id, 0)).type)
         self.assertEqual(broken.id, dead_letters.queue.pop().connection_id)
         with self.assertRaises(NoMessagesException):
             dead_letters.queue.pop()
@@ -71,10 +71,10 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         dead_letters = DeadLetterHandler()
         channel = build_channels(dead_letters, listener_factory=BrokenListener).create({})
         connection = subscribe(channel)
-        channel.dispatch(connection.id, Message(msg_type='first'))
-        channel.dispatch(connection.id, Message(msg_type='second'))
+        await channel.dispatch(connection.id, Message(msg_type='first'))
+        await channel.dispatch(connection.id, Message(msg_type='second'))
 
-        channel.deliver_next(connection.id)
+        await channel.wait_next(connection.id, 0)
         await channel.wait_next(connection.id, timeout=0.01)
 
         first, second = dead_letters.queue.pop(), dead_letters.queue.pop()
@@ -82,81 +82,81 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         self.assertEqual(('second', connection.id), (second.type, second.connection_id))
         self.assertEqual("RuntimeError('on_message failed')", first.error)
 
-    def test_failed_reads_are_not_dead_lettered(self):
+    async def test_failed_reads_are_not_dead_lettered(self):
         dead_letters = DeadLetterHandler()
         channel = build_channels(dead_letters, queue_factory=BrokenQueue).create({})
         connection = subscribe(channel)
 
         with self.assertRaises(RuntimeError):
-            channel.deliver_next(connection.id)
+            await channel.wait_next(connection.id, 0)
 
         with self.assertRaises(NoMessagesException):
             dead_letters.queue.pop()
 
-    def test_dead_letters_go_to_the_given_queue(self):
+    async def test_dead_letters_go_to_the_given_queue(self):
         queue = InMemoryQueue()
         channel = build_channels(DeadLetterHandler(queue), queue_factory=BrokenQueue).create({})
         connection = subscribe(channel)
 
         with self.assertRaises(RuntimeError):
-            channel.dispatch(connection.id, Message(msg_type='test'))
+            await channel.dispatch(connection.id, Message(msg_type='test'))
 
         self.assertEqual('test', queue.pop().type)
 
-    def test_lost_dead_letter_is_logged_and_the_original_error_raised(self):
+    async def test_lost_dead_letter_is_logged_and_the_original_error_raised(self):
         channel = build_channels(DeadLetterHandler(BrokenQueue()), queue_factory=BrokenQueue).create({})
         connection = subscribe(channel)
 
         with self.assertLogs(level='ERROR'):
             with self.assertRaises(RuntimeError) as raised:
-                channel.dispatch(connection.id, Message(msg_type='test'))
+                await channel.dispatch(connection.id, Message(msg_type='test'))
 
         self.assertEqual('push failed', str(raised.exception))
 
-    def test_lost_dead_letter_does_not_stop_delivery(self):
+    async def test_lost_dead_letter_does_not_stop_delivery(self):
         channel = build_channels(DeadLetterHandler(BrokenQueue()), listener_factory=BrokenListener).create({})
         connection = subscribe(channel)
-        channel.dispatch(connection.id, Message(msg_type='test'))
+        await channel.dispatch(connection.id, Message(msg_type='test'))
 
         with self.assertLogs(level='ERROR'):
-            self.assertEqual('test', channel.deliver_next(connection.id).type)
+            self.assertEqual('test', (await channel.wait_next(connection.id, 0)).type)
 
-    def test_channels_loaded_from_persistence_dead_letter_too(self):
+    async def test_channels_loaded_from_persistence_dead_letter_too(self):
         dead_letters = DeadLetterHandler()
         channels = build_channels(dead_letters, listener_factory=BrokenListener)
         channel = channels.create({})
         channels.persist(channel)
         loaded = channels.load_one(channel.id)
         connection = subscribe(loaded)
-        loaded.dispatch(connection.id, Message(msg_type='test'))
+        await loaded.dispatch(connection.id, Message(msg_type='test'))
 
-        loaded.deliver_next(connection.id)
+        await loaded.wait_next(connection.id, 0)
 
         self.assertEqual('test', dead_letters.queue.pop().type)
 
-    def test_dead_letter_keeps_the_original_message(self):
+    async def test_dead_letter_keeps_the_original_message(self):
         dead_letters = DeadLetterHandler()
         channel = build_channels(dead_letters, queue_factory=BrokenQueue).create({})
         connection = subscribe(channel)
 
         with self.assertRaises(RuntimeError):
-            channel.dispatch(connection.id, SignedMessage(sender_id='producer', msg_type='test', msg_id='m1'))
+            await channel.dispatch(connection.id, SignedMessage(sender_id='producer', msg_type='test', msg_id='m1'))
 
         dead_letter = dead_letters.queue.pop()
         self.assertEqual('m1', dead_letter.id)
         self.assertEqual('producer', dead_letter.message.sender_id)
 
-    def test_dead_letter_can_be_delivered_again(self):
+    async def test_dead_letter_can_be_delivered_again(self):
         dead_letters = DeadLetterHandler()
         channel = build_channels(dead_letters, listener_factory=BrokenListener).create({})
         connection = subscribe(channel)
-        channel.dispatch(connection.id, Message(msg_type='test', msg_payload='hello'))
-        channel.deliver_next(connection.id)
+        await channel.dispatch(connection.id, Message(msg_type='test', msg_payload='hello'))
+        await channel.wait_next(connection.id, 0)
 
         dead_letter = dead_letters.queue.pop()
-        channel.dispatch(dead_letter.connection_id, dead_letter.message)
+        await channel.dispatch(dead_letter.connection_id, dead_letter.message)
 
-        redelivered = channel.deliver_next(connection.id)
+        redelivered = await channel.wait_next(connection.id, 0)
         self.assertEqual(('test', 'hello'), (redelivered.type, redelivered.payload))
 
 

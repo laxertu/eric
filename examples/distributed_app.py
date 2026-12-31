@@ -61,7 +61,7 @@ async def main():
     bob = await create_listener(ssc)
 
     # Bob says hello to Alice
-    bob.listener.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hello!'))
+    await bob.listener.dispatch_to(alice.id, Message(msg_type='hello', msg_payload='hello!'))
 
     f2 = asyncio.create_task(do_stuff(alice, ssc))
     f1 = asyncio.create_task(do_stuff(bob, ssc))

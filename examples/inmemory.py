@@ -10,11 +10,11 @@ from eric_sse.prefabs import SSEChannel
 channel = SSEChannel()
 connection = channel.add_connection()
 
-channel.dispatch(connection.id, Message(msg_type='test1', msg_payload='hi there'))
-channel.dispatch(connection.id, Message(msg_type='test2', msg_payload='hi there!'))
-channel.dispatch(connection.id, Message(msg_type='test3', msg_payload='hi there!!'))
-
 async def main():
+    await channel.dispatch(connection.id, Message(msg_type='test1', msg_payload='hi there'))
+    await channel.dispatch(connection.id, Message(msg_type='test2', msg_payload='hi there!'))
+    await channel.dispatch(connection.id, Message(msg_type='test3', msg_payload='hi there!!'))
+
     input('Starting Press Enter to start stream and Ctrl+C to stop')
 
     try:

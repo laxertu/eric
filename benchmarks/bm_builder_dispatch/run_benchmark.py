@@ -11,6 +11,7 @@ or directly with pyperf::
 
     poetry run python benchmarks/bm_builder_dispatch/run_benchmark.py
 """
+import asyncio
 import sys
 from pathlib import Path
 
@@ -26,7 +27,7 @@ from eric_sse.prefabs import SSEChannel  # noqa: E402
 MESSAGES = 10_000
 
 
-def dispatch_and_deliver(loops: int) -> float:
+async def dispatch_and_deliver(loops: int) -> float:
     elapsed = 0.0
     msg = Message(msg_type='test', msg_payload={'value': 42})
     for _ in range(loops):
@@ -36,9 +37,9 @@ def dispatch_and_deliver(loops: int) -> float:
 
         start = pyperf.perf_counter()
         for _ in range(MESSAGES):
-            channel.dispatch(connection.id, msg)
+            await channel.dispatch(connection.id, msg)
         for _ in range(MESSAGES):
-            channel.deliver_next(connection.id)
+            await channel.wait_next(connection.id, 0)
         elapsed += pyperf.perf_counter() - start
     return elapsed
 
@@ -46,4 +47,4 @@ def dispatch_and_deliver(loops: int) -> float:
 if __name__ == '__main__':
     runner = pyperf.Runner()
     runner.metadata['description'] = f'Builder defaults: dispatch and deliver {MESSAGES} messages to one connection'
-    runner.bench_time_func('builder_dispatch', dispatch_and_deliver)
+    runner.bench_time_func('builder_dispatch', lambda loops: asyncio.run(dispatch_and_deliver(loops)))

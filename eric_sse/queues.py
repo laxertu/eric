@@ -7,7 +7,7 @@ from queue import SimpleQueue, Empty, Full
 from typing import Generic, Sequence
 
 from eric_sse import get_logger
-from eric_sse.message import M, MIn, MOut
+from eric_sse.message import M, MessageContract, MIn, MOut
 from eric_sse.exception import NoMessagesException, RepositoryError
 
 logger = get_logger()
@@ -66,6 +66,8 @@ class Queue(ABC, Generic[MIn, MOut]):
         of that class. Subclasses inherit the override: if one of them redefines :meth:`push`, it must
         redefine this method too.
 
+        Channels call it through :meth:`push_to_many_async`.
+
         :param pushes: Pairs of queue and message. Queues are instances of this very class.
         :return: The error of each push, in the same order, or None if it succeeded. An error must not stop the others.
         """
@@ -78,6 +80,20 @@ class Queue(ABC, Generic[MIn, MOut]):
                 errors.append(e)
         return errors
 
+    @classmethod
+    async def push_to_many_async(cls, pushes: 'Sequence[tuple[Queue[MIn, MOut], MIn]]') -> list[Exception | None]:
+        """
+        As :meth:`push_to_many`, with the same parameters and result, without blocking the event loop.
+
+        The default implementation runs :meth:`push_to_many` in a worker thread: a single one for all the queues. Override
+        it if the backend has a native async client. Subclasses inherit the override: if one of them redefines
+        :meth:`push` or :meth:`push_to_many`, it must redefine this method too.
+
+        If it is cancelled, each message may have been pushed or not.
+        """
+        run = contextvars.copy_context().run
+        return await asyncio.get_running_loop().run_in_executor(_push_executor, run, cls.push_to_many, pushes)
+
     async def wait_pop(self, timeout: float) -> MOut:
         """
         Waits for the next message without blocking the event loop.
@@ -89,7 +105,7 @@ class Queue(ABC, Generic[MIn, MOut]):
         back with :meth:`push`, so at the end of the queue. Override this method if :meth:`push` doesn't accept what
         :meth:`pop` returns.
 
-        :param timeout: Seconds to wait for a message.
+        :param timeout: Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.
 
         Raises a :class:`~eric_sse.exception.NoMessagesException` if no message arrives within **timeout**.
         """
@@ -121,6 +137,26 @@ class Queue(ABC, Generic[MIn, MOut]):
             self.push(message)
         except Exception as e:
             logger.error(f'Message lost after a cancelled wait: {e!r}')
+
+
+async def _push_to_queues(pushes: Sequence[tuple[Queue, MessageContract]]) -> list[Exception | None]:
+    """
+    Pushes to queues of any class, with one :meth:`Queue.push_to_many_async` call per class. Same result as that method,
+    but it never raises: if a call fails as a whole, its error is the one of each of its pushes.
+    """
+    positions: dict[type[Queue], list[int]] = {}
+    for position, (queue, _) in enumerate(pushes):
+        positions.setdefault(type(queue), []).append(position)
+
+    errors: list[Exception | None] = [None] * len(pushes)
+    for queue_class, batch in positions.items():
+        try:
+            batch_errors = await queue_class.push_to_many_async([pushes[position] for position in batch])
+        except Exception as e:
+            batch_errors = [e] * len(batch)
+        for position, error in zip(batch, batch_errors):
+            errors[position] = error
+    return errors
 
 
 def _resolve(waiter: asyncio.Future) -> None:
@@ -168,11 +204,16 @@ class InMemoryQueue(Queue[M, M]):
     async def push_async(self, message: M) -> None:
         self.push(message)  # Nothing to wait for
 
+    @classmethod
+    async def push_to_many_async(cls, pushes: 'Sequence[tuple[InMemoryQueue[M], M]]') -> list[Exception | None]:
+        return cls.push_to_many(pushes)  # Nothing to wait for
+
     async def wait_pop(self, timeout: float) -> M:
         try:
             return self.pop()
         except NoMessagesException:
-            pass
+            if timeout <= 0:
+                raise
 
         loop = asyncio.get_running_loop()
         future = loop.create_future()

@@ -19,7 +19,7 @@ class BrokenQueue(Queue):
 
 
 class BrokenListener(MessageQueueListener):
-    def on_message(self, msg: MessageContract) -> None:
+    async def on_message(self, msg: MessageContract) -> None:
         raise RuntimeError('on_message failed')
 
 

@@ -26,7 +26,8 @@ class ListenerErrorHandler:
 
     def handle_on_message_error(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
         """
-        Called when :meth:`~eric_sse.listener.MessageQueueListener.on_message` of connection **connection_id** fails.
-        The exception is not re-raised: **msg** is delivered anyway.
+        Called when :meth:`~eric_sse.listener.MessageQueueListener.on_message` of connection **connection_id** fails,
+        or :meth:`~eric_sse.prefabs.DataProcessingListener.process` if it runs in a
+        :class:`~eric_sse.prefabs.DataProcessingChannel`. The exception is not re-raised: **msg** is delivered anyway.
         """
         pass

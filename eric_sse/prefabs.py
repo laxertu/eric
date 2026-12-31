@@ -1,11 +1,12 @@
 import asyncio
+from abc import ABC, abstractmethod
 from concurrent.futures import ThreadPoolExecutor, Executor
 from typing import Callable, AsyncIterable
 from eric_sse import get_logger
-from eric_sse.connection import Connection, ConnectionsFactory
+from eric_sse.connection import ConnectionsFactory
 from eric_sse.entities import AbstractChannel
 from eric_sse.listener import MessageQueueListener
-from eric_sse.message import SignedMessage, MessageContract, MIn, MOut
+from eric_sse.message import SignedMessage, MessageContract, M, MIn, MOut
 from eric_sse.exception import NoMessagesException, InvalidChannelException
 
 logger = get_logger()
@@ -84,9 +85,32 @@ class SSEChannel(AbstractChannel[MIn, MOut]):
         }
 
 
+class DataProcessingListener(MessageQueueListener[M], ABC):
+    """
+    Listener for :meth:`DataProcessingChannel.process_queue`: implement :meth:`process`.
+
+    With a ``ProcessPoolExecutor`` it is pickled for every message, so it must not keep its channel or anything else that
+    can't be pickled, and changes made to it by :meth:`process` stay in the worker process.
+    """
+
+    @abstractmethod
+    def process(self, msg: M) -> None:
+        """
+        Processes a message. It is a plain method, as it runs in a thread or a process of the executor: it can block,
+        and with threads it must be thread-safe.
+
+        Only :meth:`DataProcessingChannel.process_queue` calls it. Other ways to consume messages, such as
+        :meth:`~eric_sse.entities.AbstractChannel.message_stream`, call :meth:`on_message`.
+        """
+        ...
+
+    def processor(self) -> Callable[[M], None]:
+        return self.process
+
+
 class DataProcessingChannel(AbstractChannel[MIn, MOut]):
     """
-    Channel intended for concurrent processing of data.
+    Channel intended for concurrent processing of data, by listeners that extend :class:`DataProcessingListener`.
 
     Relies on `concurrent.futures.Executor <https://docs.python.org/3/library/concurrent.futures.html#concurrent.futures.Executor>`_.
     Just override **adapt** method to control output returned to clients
@@ -117,28 +141,31 @@ class DataProcessingChannel(AbstractChannel[MIn, MOut]):
 
     async def process_queue(self, connection_id: str) -> AsyncIterable[dict]:
         """
-        Processes the messages in the queue of a given connection: runs its listener's ``on_message`` concurrently in the executor,
-        and yields each message, adapted, as soon as it's processed. See **adapt** method.
+        Processes the messages in the queue of a given connection: runs its listener's
+        :meth:`~DataProcessingListener.process` concurrently in the executor, and yields each message, adapted, as soon as it's processed. See **adapt** method.
 
-        Errors are handled as by :meth:`~eric_sse.entities.AbstractChannel.deliver_next`, in the channel's process:
+        Raises a TypeError, leaving messages in the queue, if the listener is not a :class:`DataProcessingListener`.
+
+        Errors are handled as by :meth:`~eric_sse.entities.AbstractChannel.wait_next`, in the channel's process:
         listener errors are logged and passed to error handlers, and the message is yielded anyway. Queue errors and a
         :class:`~eric_sse.exception.StoppedListenerException` are re-raised after the messages already popped are
         yielded, so they are not lost.
         """
         connection = self.get_connection(connection_id)
+        process = connection.listener.processor()
         with self.executor_class(max_workers=self.max_workers) as executor:
             loop = asyncio.get_running_loop()
             tasks: list[asyncio.Task[MOut]] = []
             pop_error: Exception | None = None
             while True:
                 try:
-                    msg = self._pop_next(connection.id)
+                    msg = await self._pop_next(connection.id)
                 except NoMessagesException:
                     break
                 except Exception as e:
                     pop_error = e
                     break
-                tasks.append(loop.create_task(self.__process(executor, connection, msg)))
+                tasks.append(loop.create_task(self.__process(executor, process, connection.id, msg)))
 
             for task_done in asyncio.as_completed(tasks):
                 yield self.adapt(await task_done)
@@ -146,11 +173,13 @@ class DataProcessingChannel(AbstractChannel[MIn, MOut]):
             if pop_error is not None:
                 raise pop_error
 
-    async def __process(self, executor: Executor, connection: Connection, msg: MOut) -> MOut:
+    async def __process(
+            self, executor: Executor, process: Callable[[MOut], None], connection_id: str, msg: MOut
+    ) -> MOut:
         try:
-            await asyncio.get_running_loop().run_in_executor(executor, connection.listener.on_message, msg)
+            await asyncio.get_running_loop().run_in_executor(executor, process, msg)
         except Exception as e:
-            self._on_listener_error(connection.id, msg, e)
+            self._on_listener_error(connection_id, msg, e)
         return msg
 
     def adapt(self, msg: MOut) -> dict:
@@ -226,19 +255,22 @@ class SimpleDistributedApplicationListener(MessageQueueListener[SignedMessage]):
             raise KeyError(f'Trying to set an internal action {name}')
         self.__actions[name] = action
 
-    def dispatch_to(self, receiver_id: str, msg: MessageContract):
+    async def dispatch_to(self, receiver_id: str, msg: MessageContract):
         """Dispatches **msg** to connection **receiver_id**, signed with this listener's connection id."""
         if self.__registration is None:
             raise InvalidChannelException('Listener has no channel: register it to a channel')
         channel, connection_id = self.__registration
-        channel.dispatch(
+        await channel.dispatch(
             receiver_id,
             SignedMessage(sender_id=connection_id, msg_type=msg.type, msg_payload=msg.payload, msg_id=msg.id)
         )
 
-    def on_message(self, msg: SignedMessage) -> None:
+    async def on_message(self, msg: SignedMessage) -> None:
         """
-        Executes action corresponding to message's type. Messages without an action are ignored.
+        Executes action corresponding to message's type, and dispatches its responses to the sender. Messages without
+        an action are ignored.
+
+        Actions are plain functions that run on the event loop, so they must not wait for anything slow.
 
         Errors raised by the action are not handled here: the channel passes them to its listener error handlers.
         """
@@ -253,7 +285,7 @@ class SimpleDistributedApplicationListener(MessageQueueListener[SignedMessage]):
             return
 
         for response in action(msg):
-            self.dispatch_to(msg.sender_id, response)
+            await self.dispatch_to(msg.sender_id, response)
 
 class SimpleDistributedApplicationChannel(SSEChannel[SignedMessage, SignedMessage]):
 

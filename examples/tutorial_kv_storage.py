@@ -102,7 +102,8 @@ class SqliteQueue(Queue):
             if time.monotonic() >= deadline:
                 raise NoMessagesException
             time.sleep(0.05)
-    # wait_pop() is inherited: it runs pop() with a timeout in a worker thread, so the event loop is never blocked.
+    # The async methods that channels call are inherited: they run push() and pop() in worker threads, so the event loop
+    # is never blocked.
 
 
 def build_repository(db_path: str):
@@ -115,7 +116,7 @@ def build_repository(db_path: str):
     )
 
 
-def first_run(db_path: str) -> tuple[str, str]:
+async def first_run(db_path: str) -> tuple[str, str]:
     """Creates and persists a channel with one connection, then dispatches messages."""
     repository = build_repository(db_path)
 
@@ -125,8 +126,8 @@ def first_run(db_path: str) -> tuple[str, str]:
     repository.persist(channel)
 
     # No persist needed: SqliteQueue writes messages itself
-    channel.dispatch(connection.id, Message(msg_type='greeting', msg_payload='hello'))
-    channel.dispatch(connection.id, Message(msg_type='greeting', msg_payload='are you still there?'))
+    await channel.dispatch(connection.id, Message(msg_type='greeting', msg_payload='hello'))
+    await channel.dispatch(connection.id, Message(msg_type='greeting', msg_payload='are you still there?'))
     print(f'First run: persisted channel {channel.id} and dispatched 2 messages')
     return channel.id, connection.id
 
@@ -152,7 +153,7 @@ async def second_run(db_path: str, channel_id: str, connection_id: str):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         db_path = str(Path(tmp) / 'eric.db')
-        channel_id, connection_id = first_run(db_path)
+        channel_id, connection_id = asyncio.run(first_run(db_path))
         asyncio.run(second_run(db_path, channel_id, connection_id))
 
 

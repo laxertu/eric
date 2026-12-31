@@ -99,12 +99,12 @@ class DispatchHookTestCase(IsolatedAsyncioTestCase):
         sut = RecordingChannel()
         connection = sut.add_connection()
         connection.listener.start()
-        sut.dispatch(connection.id, Message(msg_type='spam'))
-        sut.broadcast(Message(msg_type='shout', msg_payload='hi'))
+        await sut.dispatch(connection.id, Message(msg_type='spam'))
+        await sut.broadcast(Message(msg_type='shout', msg_payload='hi'))
 
-        self.assertEqual('HI', sut.deliver_next(connection.id).payload)
+        self.assertEqual('HI', (await sut.wait_next(connection.id, 0)).payload)
         with self.assertRaises(NoMessagesException):
-            sut.deliver_next(connection.id)
+            await sut.wait_next(connection.id, 0)
 
 
 class StreamHooksTestCase(IsolatedAsyncioTestCase):
@@ -113,7 +113,7 @@ class StreamHooksTestCase(IsolatedAsyncioTestCase):
         sut = RecordingChannel()
         listener = MessageQueueListenerMock()  # Stops itself after one message
         connection = sut.register_listener(listener)
-        sut.dispatch(connection.id, Message(msg_type='test'))
+        await sut.dispatch(connection.id, Message(msg_type='test'))
         sut.events.clear()
 
         [m async for m in sut.message_stream(connection.id)]
@@ -133,7 +133,7 @@ class StreamHooksTestCase(IsolatedAsyncioTestCase):
     async def test_end_on_client_disconnection(self):
         sut = RecordingChannel()
         connection = sut.add_connection()
-        sut.dispatch(connection.id, Message(msg_type='test'))
+        await sut.dispatch(connection.id, Message(msg_type='test'))
 
         stream = sut.message_stream(connection.id)
         await stream.__anext__()
@@ -153,7 +153,7 @@ class StreamHooksTestCase(IsolatedAsyncioTestCase):
             return await original_wait_pop(timeout)
 
         queue.wait_pop = failing_wait_pop
-        sut.dispatch(connection.id, Message(msg_type='test'))
+        await sut.dispatch(connection.id, Message(msg_type='test'))
         asyncio.get_running_loop().call_later(0.5, connection.listener.stop)
         return [type(m).__name__ if isinstance(m, Exception) else m.type async for m in sut.message_stream(connection.id)]
 

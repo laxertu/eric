@@ -1,19 +1,39 @@
+import asyncio
+import os
+import time
+from concurrent.futures import ProcessPoolExecutor
 from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.exception import StoppedListenerException
 from eric_sse.listener import MessageQueueListener
 from eric_sse.message import Message, MessageContract
-from eric_sse.prefabs import DataProcessingChannel
-from eric_sse.queues import InMemoryQueue
+from eric_sse.prefabs import DataProcessingChannel, DataProcessingListener
+from eric_sse.profiling import ProfiledListener
+from eric_sse.queues import InMemoryQueue, Queue
 from eric_sse.contracts.doubles import RecordingListenerErrorHandler, RecordingQueuingErrorHandler
 
 
-class FailingOnTypeListener(MessageQueueListener):
+class FailingOnTypeListener(DataProcessingListener):
     """Fails processing messages of type 'bad'."""
-    def on_message(self, msg: MessageContract) -> None:
+    def process(self, msg: MessageContract) -> None:
         if msg.type == 'bad':
-            raise RuntimeError('on_message failed')
+            raise RuntimeError('process failed')
+
+
+class ReportsItsProcess(DataProcessingListener):
+    def process(self, msg: MessageContract) -> None:
+        raise RuntimeError(str(os.getpid()))
+
+
+class SlowToPopQueue(InMemoryQueue):
+    """As a queue with a remote backend, that only implements the required methods."""
+    def pop(self, timeout: float = 0) -> MessageContract:
+        time.sleep(0.05)
+        return super().pop(timeout)
+
+    async def wait_pop(self, timeout: float) -> MessageContract:
+        return await Queue.wait_pop(self, timeout)
 
 
 class FailingAfterTwoPopsQueue(InMemoryQueue):
@@ -51,7 +71,7 @@ class DataProcessingChannelTestCase(IsolatedAsyncioTestCase):
         channel = self.create_channel()
         connection = channel.add_connection()
         for i in range(3):
-            channel.dispatch(connection.id, Message(msg_type=f'test{i}'))
+            await channel.dispatch(connection.id, Message(msg_type=f'test{i}'))
         connection.listener.start()
 
         self.assertEqual(['test0', 'test1', 'test2'], await self.process(channel, connection.id))
@@ -59,7 +79,7 @@ class DataProcessingChannelTestCase(IsolatedAsyncioTestCase):
     async def test_a_stopped_listener_can_not_be_processed(self):
         channel = self.create_channel()
         connection = channel.add_connection()
-        channel.dispatch(connection.id, Message(msg_type='test'))
+        await channel.dispatch(connection.id, Message(msg_type='test'))
 
         with self.assertRaises(StoppedListenerException):
             await self.process(channel, connection.id)
@@ -68,17 +88,17 @@ class DataProcessingChannelTestCase(IsolatedAsyncioTestCase):
         channel = self.create_channel()
         connection = channel.add_connection()
         for msg_type in ('good', 'bad', 'other'):
-            channel.dispatch(connection.id, Message(msg_type=msg_type))
+            await channel.dispatch(connection.id, Message(msg_type=msg_type))
         connection.listener.start()
 
         self.assertEqual(['bad', 'good', 'other'], await self.process(channel, connection.id))
-        self.assertEqual([('on_message', connection.id, 'bad', 'on_message failed')], self.listener_handler.events)
+        self.assertEqual([('on_message', connection.id, 'bad', 'process failed')], self.listener_handler.events)
 
     async def test_queue_errors_are_handled_and_raised_after_popped_messages(self):
         channel = self.builder.queues(FailingAfterTwoPopsQueue).build().create({'max_workers': 2})
         connection = channel.add_connection()
         for i in range(3):
-            channel.dispatch(connection.id, Message(msg_type=f'test{i}'))
+            await channel.dispatch(connection.id, Message(msg_type=f'test{i}'))
         connection.listener.start()
 
         processed = []
@@ -88,3 +108,72 @@ class DataProcessingChannelTestCase(IsolatedAsyncioTestCase):
 
         self.assertEqual(['test0', 'test1'], sorted(processed))
         self.assertEqual([('pop', connection.id, 'pop failed')], self.queuing_handler.events)
+
+    async def test_a_listener_that_can_not_process_is_refused_and_messages_stay_queued(self):
+        class HandlesInOnMessage(MessageQueueListener):
+            async def on_message(self, msg: MessageContract) -> None:
+                pass
+
+        for listener in (HandlesInOnMessage(), ProfiledListener(HandlesInOnMessage())):
+            channel = self.create_channel()
+            connection = channel.register_listener(listener)
+            await channel.dispatch(connection.id, Message(msg_type='test'))
+            listener.start()
+
+            with self.assertRaisesRegex(TypeError, 'HandlesInOnMessage can not process messages'):
+                await self.process(channel, connection.id)
+
+            self.assertEqual('test', connection.queue.pop().type)
+
+    async def test_messages_can_be_processed_in_other_processes(self):
+        channel = self.builder.listeners(ReportsItsProcess).build().create(
+            {'max_workers': 2, 'executor_class': ProcessPoolExecutor}
+        )
+        connection = channel.add_connection()
+        await channel.dispatch(connection.id, Message(msg_type='test'))
+        connection.listener.start()
+
+        self.assertEqual(['test'], await self.process(channel, connection.id))
+
+        (_, _, _, process_id), = self.listener_handler.events
+        self.assertNotEqual(os.getpid(), int(process_id))
+
+    async def test_processed_messages_are_profiled(self):
+        listener = ProfiledListener(FailingOnTypeListener())
+        channel = self.create_channel()
+        connection = channel.register_listener(listener)
+        for msg_type in ('good', 'bad'):
+            await channel.dispatch(connection.id, Message(msg_type=msg_type))
+        listener.start()
+
+        await self.process(channel, connection.id)
+
+        self.assertEqual((2, 0), (listener.process_stats.calls, listener.on_message_stats.calls))
+        self.assertEqual(1, len(self.listener_handler.events))
+
+    async def test_profiled_listeners_can_process_in_other_processes(self):
+        channel = self.builder.listeners(lambda: ProfiledListener(ReportsItsProcess())).build().create(
+            {'max_workers': 1, 'executor_class': ProcessPoolExecutor}
+        )
+        connection = channel.add_connection()
+        await channel.dispatch(connection.id, Message(msg_type='test'))
+        connection.listener.start()
+
+        await self.process(channel, connection.id)
+
+        self.assertNotEqual(str(os.getpid()), self.listener_handler.events[0][3])
+
+    async def test_popping_from_a_slow_queue_does_not_block_the_event_loop(self):
+        channel = self.builder.queues(SlowToPopQueue).build().create({'max_workers': 2})
+        connection = channel.add_connection()
+        await channel.dispatch(connection.id, Message(msg_type='test'))
+        connection.listener.start()
+        processing = asyncio.create_task(self.process(channel, connection.id))
+        ticks = 0
+
+        while not processing.done():
+            await asyncio.sleep(0.01)
+            ticks += 1
+
+        self.assertGreater(ticks, 3)
+        self.assertEqual(['test'], await processing)

@@ -22,7 +22,7 @@ class StoppedAfterCheckListener(MessageQueueListener):
 
 
 class StopsAfterOneMessage(MessageQueueListener):
-    def on_message(self, msg: MessageContract) -> None:
+    async def on_message(self, msg: MessageContract) -> None:
         self.stop()
 
 
@@ -57,7 +57,7 @@ class ChannelContract(ABC):
         builder = builder if builder is not None else self.create_builder()
         return builder.build().create(self.channel_data())
 
-    def test_delivered_message_keeps_its_content(self: 'ChannelContract | IsolatedAsyncioTestCase'):
+    async def test_delivered_message_keeps_its_content(self: 'ChannelContract | IsolatedAsyncioTestCase'):
         channel = self._create_channel()
         connection = channel.add_connection()
         connection.listener.start()
@@ -67,29 +67,29 @@ class ChannelContract(ABC):
             Message(msg_type='test', msg_payload={'a': 1}, msg_id='message_id'),
             SignedMessage(sender_id='sender_id', msg_type='test', msg_payload={'a': 1}, msg_id='message_id'),
         ):
-            channel.dispatch(connection.id, sent)
-            received = channel.deliver_next(connection.id)
+            await channel.dispatch(connection.id, sent)
+            received = await channel.wait_next(connection.id, 0)
             self.assertEqual((sent.type, sent.payload, sent.id), (received.type, received.payload, received.id))
 
-    def test_signed_message_keeps_its_sender(self: 'ChannelContract | IsolatedAsyncioTestCase'):
+    async def test_signed_message_keeps_its_sender(self: 'ChannelContract | IsolatedAsyncioTestCase'):
         channel = self._create_channel()
         connection = channel.add_connection()
         connection.listener.start()
 
-        channel.dispatch(connection.id, SignedMessage(sender_id='sender_id', msg_type='test'))
+        await channel.dispatch(connection.id, SignedMessage(sender_id='sender_id', msg_type='test'))
 
-        self.assertEqual('sender_id', channel.deliver_next(connection.id).sender_id)
+        self.assertEqual('sender_id', (await channel.wait_next(connection.id, 0)).sender_id)
 
-    def test_delivery_requires_a_running_listener_before_checking_for_messages(self: 'ChannelContract | IsolatedAsyncioTestCase'):
+    async def test_delivery_requires_a_running_listener_before_checking_for_messages(self: 'ChannelContract | IsolatedAsyncioTestCase'):
         channel = self._create_channel()
         connection = channel.add_connection()
 
         with self.assertRaises(StoppedListenerException):
-            channel.deliver_next(connection.id)
+            await channel.wait_next(connection.id, 0)
 
         connection.listener.start()
         with self.assertRaises(NoMessagesException):
-            channel.deliver_next(connection.id)
+            await channel.wait_next(connection.id, 0)
 
     async def test_waiting_requires_a_running_listener(self: 'ChannelContract | IsolatedAsyncioTestCase'):
         channel = self._create_channel()
@@ -136,7 +136,7 @@ class ChannelContract(ABC):
         with self.assertRaises(InvalidConnectionException):
             channel.remove_connection('unknown')
         with self.assertRaises(InvalidConnectionException):
-            channel.dispatch('unknown', Message(msg_type='test'))
+            await channel.dispatch('unknown', Message(msg_type='test'))
         with self.assertRaises(InvalidConnectionException):
             async for _ in channel.message_stream('unknown'):
                 pass
@@ -145,7 +145,7 @@ class ChannelContract(ABC):
         channel = self._create_channel(self.create_builder().listeners(StopsAfterOneMessage))
         connection = channel.add_connection()
         message = Message(msg_type='test')
-        channel.dispatch(connection.id, message)
+        await channel.dispatch(connection.id, message)
         self.assertFalse(connection.listener.is_running())
 
         received = [event async for event in channel.message_stream(connection.id)]
@@ -167,9 +167,12 @@ class ChannelContract(ABC):
         channel = self._create_channel()
         message = Message(msg_type='test')
         stream = channel.watch()
-        asyncio.get_running_loop().call_later(0.01, channel.broadcast, message)
 
-        received = await anext(stream)
+        async def broadcast_later():
+            await asyncio.sleep(0.01)
+            await channel.broadcast(message)
+
+        received, _ = await asyncio.gather(anext(stream), broadcast_later())
         await stream.aclose()
 
         self.assertEqual(channel.adapt(message), received)

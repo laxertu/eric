@@ -145,7 +145,7 @@ class ChannelRepositoryContract(ABC):
         channel = self._create_channel(sut)
         recipient = channel.add_connection()
         other = channel.add_connection()
-        channel.dispatch(recipient.id, Message(msg_type='greeting', msg_payload='hello'))
+        recipient.queue.push(Message(msg_type='greeting', msg_payload='hello'))  # Plain, so this contract needs no async TestCase
         sut.persist(channel)
 
         queues = {connection.id: connection.queue for connection in sut.load_one(channel.id).get_connections()}
