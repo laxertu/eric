@@ -3,10 +3,11 @@ from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.connection import Connection
 from eric_sse.contracts.doubles import RecordingListenerErrorHandler
-from eric_sse.message import MessageContract, Message
+from eric_sse.exception import NoMessagesException
+from eric_sse.message import MessageContract, Message, SignedMessage
 from eric_sse.prefabs import SimpleDistributedApplicationChannel, SimpleDistributedApplicationListener, DataProcessingChannel, \
     DataProcessingListener
-
+from eric_sse.queues import InMemoryQueue
 
 from test.test_handlers import ListQueue, PicklingStorage
 
@@ -107,6 +108,72 @@ class ActionErrorsTestCase(IsolatedAsyncioTestCase):
 
         self.assertEqual([], self.errors.events)
         self.assertTrue(self.listener.is_running())
+
+
+class ReplacedSenderTestCase(IsolatedAsyncioTestCase):
+    """The sender's connection changes while it is being answered, e.g. because its client connects again"""
+
+    def setUp(self):
+        self.errors = RecordingListenerErrorHandler()
+        self.channel = SimpleDistributedApplicationChannel()
+        self.channel.add_listener_error_handler(self.errors)
+        self.while_answering = lambda: None
+        self.sender = self.connect(SimpleDistributedApplicationListener())
+
+    def connect(self, listener: SimpleDistributedApplicationListener, connection_id: str | None = None) -> Connection:
+        test = self
+
+        class SlowQueue(InMemoryQueue):
+            async def push(self, message):
+                await super().push(message)
+                test.while_answering()
+
+        connection = Connection(listener, SlowQueue(), connection_id)
+        self.channel.register_connection(connection)
+        listener.start()
+        return connection
+
+    async def ask(self, listener: SimpleDistributedApplicationListener, sender_id: str | None = None) -> str:
+        """Returns the id of the connection that answered"""
+        listener.set_action('ask', lambda m: [Message(msg_type='first'), Message(msg_type='second')])
+        answering = self.connect(listener)
+        await answering.queue.push(SignedMessage(sender_id or self.sender.id, 'ask', {}))
+        self.while_answering = self.replace_sender
+        await self.channel.wait_next(answering.id, 0)
+        return answering.id
+
+    def replace_sender(self):
+        self.while_answering = lambda: None
+        self.new = self.connect(SimpleDistributedApplicationListener(), self.sender.id)
+
+    async def received(self, connection: Connection) -> list[str]:
+        types = []
+        while True:
+            try:
+                types.append((await connection.queue.pop()).type)
+            except NoMessagesException:
+                return types
+
+    async def test_the_new_connection_does_not_get_the_remaining_responses(self):
+        answering_id = await self.ask(SimpleDistributedApplicationListener())
+
+        self.assertEqual(['first'], await self.received(self.sender))
+        self.assertEqual([], await self.received(self.new))
+        self.assertEqual(
+            [('on_message', answering_id, 'ask', f'Invalid connection {self.sender.id}')], self.errors.events
+        )
+
+    async def test_listeners_can_answer_senders_that_are_not_in_the_channel(self):
+        sent = []
+
+        class RemoteListener(SimpleDistributedApplicationListener):
+            async def dispatch_to(self, receiver_id, msg):
+                sent.append((receiver_id, msg.type))
+
+        await self.ask(RemoteListener(), sender_id='in another server')
+
+        self.assertEqual([('in another server', 'first'), ('in another server', 'second')], sent)
+        self.assertEqual([], self.errors.events)
 
 
 class IgnoringListener(DataProcessingListener):

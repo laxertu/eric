@@ -23,8 +23,10 @@ class Queue(ABC, Generic[MIn, MOut]):
 
     Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.
 
-    A cancelled call **must not change the queue after it has ended**, e.g. push a message later. Threads go on after a
-    cancellation, so ``asyncio.to_thread`` alone is not enough: wait for them with :func:`~eric_sse.cancellation.finish`::
+    A cancelled call **must not change the queue after it has ended**, e.g. push a message later. Neither an async client
+    nor ``asyncio.to_thread`` is enough by itself: the request may have already been sent, and the server apply it later,
+    and threads go on after a cancellation. Check what the client does when it is cancelled, or wait for the call to end
+    with :func:`~eric_sse.cancellation.finish`::
 
         async def push(self, message):
             await finish(lambda: asyncio.get_running_loop().run_in_executor(None, self.client.rpush, self.key, message))
@@ -43,8 +45,8 @@ class Queue(ABC, Generic[MIn, MOut]):
         Next message from the queue.
 
         If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
-        queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
-        ``asyncio.to_thread`` can't stop a call that is about to take a message. :func:`~eric_sse.cancellation.finish`
+        queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+        that have already got the request: they may still take a message. :func:`~eric_sse.cancellation.finish`
         helps with it, see ``SqliteQueue`` in ``examples/tutorial_kv_storage.py``.
 
         :param timeout: Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.
@@ -59,7 +61,7 @@ class Queue(ABC, Generic[MIn, MOut]):
         """
         Pushes each message to its queue, for backends that can do it in fewer calls, e.g. in a single round trip.
 
-        Queues that don't override it are pushed one by one, with :meth:`push`. If a class does, broadcasts call it once
+        Queues that don't override it are pushed one by one, with :meth:`push`. Broadcasts call it once per class,
         with all the queues of that class. Subclasses inherit the override: if one of them redefines :meth:`push`, it
         must redefine this method too.
 
@@ -83,19 +85,26 @@ async def _push_to_queues(pushes: Sequence[tuple[Queue, MessageContract]]) -> li
     Pushes to queues of any class, with one :meth:`Queue.push_to_many` call per class. Same result as that method,
     but it never raises: if a call fails as a whole, its error is the one of each of its pushes.
     """
-    positions: dict[type[Queue], list[int]] = {}
-    for position, (queue, _) in enumerate(pushes):
-        positions.setdefault(type(queue), []).append(position)
+    classes = list(dict.fromkeys([type(queue) for queue, _ in pushes]))
+    if len(classes) == 1:  # The usual case: grouping would make broadcasts in memory slower
+        return await _push_batch(classes[0], pushes)
 
     errors: list[Exception | None] = [None] * len(pushes)
-    for queue_class, batch in positions.items():
-        try:
-            batch_errors = await queue_class.push_to_many([pushes[position] for position in batch])
-        except Exception as e:
-            batch_errors = [e] * len(batch)
-        for position, error in zip(batch, batch_errors):
+    for queue_class in classes:
+        positions = [position for position, (queue, _) in enumerate(pushes) if type(queue) is queue_class]
+        batch_errors = await _push_batch(queue_class, [pushes[position] for position in positions])
+        for position, error in zip(positions, batch_errors):
             errors[position] = error
     return errors
+
+
+async def _push_batch(
+        queue_class: type[Queue], pushes: Sequence[tuple[Queue, MessageContract]]
+) -> list[Exception | None]:
+    try:
+        return await queue_class.push_to_many(pushes)
+    except Exception as e:
+        return [e] * len(pushes)
 
 
 class InMemoryQueue(Queue[M, M]):

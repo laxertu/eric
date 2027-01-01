@@ -7,7 +7,7 @@ from eric_sse.connection import ConnectionsFactory
 from eric_sse.entities import AbstractChannel
 from eric_sse.listener import MessageQueueListener
 from eric_sse.message import SignedMessage, MessageContract, M, MIn, MOut
-from eric_sse.exception import NoMessagesException, InvalidChannelException
+from eric_sse.exception import NoMessagesException, InvalidChannelException, InvalidConnectionException
 
 logger = get_logger()
 
@@ -299,9 +299,13 @@ class SimpleDistributedApplicationListener(MessageQueueListener[SignedMessage]):
         Executes action corresponding to message's type, and dispatches its responses to the sender. Messages without
         an action are ignored.
 
+        All the responses go to the same connection: if the sender's one is removed or replaced meanwhile, see
+        :meth:`~eric_sse.entities.AbstractChannel.register_connection`, the remaining ones are not sent, and an
+        :class:`~eric_sse.exception.InvalidConnectionException` is raised.
+
         Actions are plain functions that run on the event loop, so they must not wait for anything slow.
 
-        Errors raised by the action are not handled here: the channel passes them to its listener error handlers.
+        Errors are not handled here: the channel passes them to its listener error handlers.
         """
         internal_action = self.__internal_actions.get(msg.type)
         if internal_action is not None:
@@ -313,8 +317,24 @@ class SimpleDistributedApplicationListener(MessageQueueListener[SignedMessage]):
             logger.debug(f'Unknown action {msg.type}')
             return
 
+        check_sender: Callable[[], None] | None = None
         for response in action(msg):
+            if check_sender is None:
+                check_sender = self.__sender_check(msg.sender_id)
+            check_sender()  # Nothing can be awaited between this and dispatch_to(), that looks the sender up by id
             await self.dispatch_to(msg.sender_id, response)
+
+    def __sender_check(self, sender_id: str) -> Callable[[], None]:
+        """Returns a function that raises if the connection that **sender_id** has now is not registered any more."""
+        if self.__registration is not None:
+            channel, _ = self.__registration
+            try:
+                sender = channel.get_connection(sender_id)
+            except InvalidConnectionException:
+                pass
+            else:
+                return lambda: channel._check_registered(sender)
+        return lambda: None  # Without channel or sender dispatch_to() decides: subclasses may reach it in another way
 
 class SimpleDistributedApplicationChannel(SSEChannel[SignedMessage, SignedMessage]):
 

@@ -57,8 +57,10 @@ class KvStorage(ABC, Generic[T]):
     Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.
 
     A cancelled call, e.g. because a client left, may have been done or not, but **it must not change anything after it has
-    ended**. Otherwise a late write could undo a newer one, e.g. bring back a deleted channel. Threads go on after a
-    cancellation, so ``asyncio.to_thread`` alone is not enough: wait for them with :func:`~eric_sse.cancellation.finish`::
+    ended**. Otherwise a late write could undo a newer one, e.g. bring back a deleted channel. Neither an async client nor
+    ``asyncio.to_thread`` is enough by itself: the request may have already been sent, and the server apply it later, and
+    threads go on after a cancellation. Check what the client does when it is cancelled, or wait for the call to end with
+    :func:`~eric_sse.cancellation.finish`::
 
         async def delete(self, key: str):
             await finish(lambda: asyncio.get_running_loop().run_in_executor(None, self.client.delete, key))
@@ -299,7 +301,9 @@ class ChannelRepository(ChannelRepositoryInterface[C]):
     :attr:`connections_repository`.
 
     If an operation fails or is cancelled, part of it may have been done: repeat it, or delete the channel. Meanwhile the
-    channel is loaded without the connections that are not completely stored.
+    channel is loaded without the connections that are not completely stored. There is an exception: if a connection that
+    replaced another one with the same id was being persisted, it may be loaded with its new listener and the old queue, so
+    repeat :meth:`persist` with the channel in memory before loading it.
 
     :param storage: Storage for channels configuration.
     :param connections_repository:

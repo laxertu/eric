@@ -192,7 +192,7 @@ class ChannelRepositoryInterface(ABC, Generic[C]):
 
     @abstractmethod
     async def load_one(self, channel_id: str) -> C:
-        """Loads a channel given its it"""
+        """Loads a channel given its id"""
         pass
 
     @abstractmethod
@@ -202,7 +202,7 @@ class ChannelRepositoryInterface(ABC, Generic[C]):
 
     @abstractmethod
     async def delete(self, channel_id: str):
-        """Deletes a channel given its it"""
+        """Deletes a channel given its id"""
         pass
 
     @abstractmethod

@@ -22,10 +22,6 @@ MESSAGE_TYPE_END_OF_STREAM = '_eric_channel_eof'
 MESSAGE_TYPE_INTERNAL_ERROR = '_eric_error'
 
 
-def _can_batch(queue_class: type[Queue]) -> bool:
-    return queue_class.push_to_many.__func__ is not Queue.push_to_many.__func__
-
-
 class _ConnectionManager(Generic[MIn, MOut]):
     """Keeps the connections of a channel, by connection id"""
     def __init__(self, channel_id: str):
@@ -136,8 +132,8 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         Raises an :class:`~eric_sse.exception.InvalidConnectionException` if **connection** has been removed, or replaced by
         another one with the same id.
 
-        For code that consumes a connection for a while: call it right before every :meth:`wait_next` or :meth:`_pop_next`,
-        without awaiting anything in between, as they take whatever connection has that id.
+        For code that uses a connection for a while: call it right before every :meth:`wait_next`, :meth:`_pop_next` or
+        :meth:`dispatch`, without awaiting anything in between, as they take whatever connection has that id.
         """
         if self.get_connection(connection.id) is not connection:
             raise InvalidConnectionException(f"Invalid connection {connection.id}")
@@ -332,7 +328,7 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
 
     def register_connection(self, connection: Connection):
         """
-        Register and existing connection. :meth:`add_connection` and :meth:`register_listener` call it too,
+        Registers an existing connection. :meth:`add_connection` and :meth:`register_listener` call it too,
         so subclasses can override it to set up every new connection.
 
         Calls :meth:`~eric_sse.listener.MessageQueueListener.on_registered` on the connection's listener.
@@ -418,51 +414,39 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         Enqueue a message to the connections registered when it starts, without blocking the event loop. A queue error is
         logged, and doesn't stop delivery to the other ones. Connections can be added or removed meanwhile.
 
-        Queues whose class overrides :meth:`~eric_sse.queues.Queue.push_to_many` are pushed together at the end, after
-        calling :meth:`before_dispatch` for all the connections. The others are pushed one by one.
+        :meth:`before_dispatch` is called for all the connections before the first push, so nothing can change between
+        the decisions of the hook. If it raises, it is not called for the remaining ones, and the error is raised after
+        pushing to the connections already accepted.
+
+        Then queues are pushed class by class, with :meth:`~eric_sse.queues.Queue.push_to_many`: one by one, unless the
+        class overrides it. Error handlers are called at the end, after all the pushes.
 
         Messages broadcast one after the other are kept in order, those broadcast at the same time may not. If it is
         cancelled, each connection may have got the message or not.
         """
-        to_batch: list[tuple[Connection, MIn]] = []
-        queue_class, batched = None, False
+        accepted: list[Connection] = []
+        pushes: list[tuple[Queue[MIn, MOut], MIn]] = []
         hook_error: Exception | None = None
-        for connection in list(self.__connection_manager.get_connections()):
+        for connection in self.get_connections():  # A copy: the hook may add or remove connections
             try:
                 to_push = self.__before_dispatch(connection, msg)
             except Exception as e:
-                hook_error = e  # Raised at the end: the connections already accepted get their message
+                hook_error = e
                 break
-            if to_push is None:
-                continue
-            if type(connection.queue) is not queue_class:  # Usually all the queues are of the same class
-                queue_class = type(connection.queue)
-                batched = _can_batch(queue_class)
-            if batched:
-                to_batch.append((connection, to_push))
-                continue
-            try:
-                await connection.queue.push(to_push)
-            except Exception as e:
-                await self.__on_broadcast_error(connection.id, to_push, e)
+            if to_push is not None:
+                accepted.append(connection)
+                pushes.append((connection.queue, to_push))
+
+        errors = await _push_to_queues(pushes)
+        for connection, (_, pushed), error in zip(accepted, pushes, errors):
+            if error is None:
+                logger.debug(f"Dispatched {pushed} to {connection.id}")
             else:
-                logger.debug(f"Dispatched {to_push} to {connection.id}")
-        if to_batch:
-            await self.__push_together(to_batch)
+                await self.__on_push_error(connection.id, pushed, error)
+                self.__log_error(error)
+
         if hook_error is not None:
             raise hook_error
-
-    async def __on_broadcast_error(self, connection_id: str, msg: MIn, exception: Exception) -> None:
-        await self.__on_push_error(connection_id, msg, exception)
-        self.__log_error(exception)
-
-    async def __push_together(self, pushes: list[tuple[Connection, MIn]]) -> None:
-        errors = await _push_to_queues([(connection.queue, msg) for connection, msg in pushes])
-        for (connection, msg), error in zip(pushes, errors):
-            if error is None:
-                logger.debug(f"Dispatched {msg} to {connection.id}")
-            else:
-                await self.__on_broadcast_error(connection.id, msg, error)
 
     def get_connection(self, connection_id: str) -> Connection:
         """Raises an :class:`~eric_sse.exception.InvalidConnectionException` if the channel has no such connection."""
