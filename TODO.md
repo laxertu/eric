@@ -33,6 +33,26 @@ in batches. Not measured: a real Redis, and other Python versions. To do, most i
   the values as arguments of `logger.debug`, or check the level first.
 - **A connection takes 1198 bytes in memory**, 738 in 3.2.0. Accepted: 0.5 MB more per 1000 connections.
 
+## Found while migrating eric-redis-queues (4.0.0)
+
+It is the first remote backend that uses the new contract. Most important first:
+
+- **The example in the docstring of `ReliableQueueContract` is wrong** (`contracts/reliable_queue.py:24`): the keys of the
+  repository and `in_flight` mix, and `wait_next` fails with `KeyError('deadline')`. Use one shared storage, with a
+  `PrefixedStorage(storage, f'{id}:')` for each queue, as `tests/test_contracts.py` of eric-redis-queues does. Not a
+  `RedisStorage` prefix per queue: each new one walks the whole Redis database once.
+- **`finish` can't run its work at most once**: it starts it again if the event loop shuts down. A push must not be sent
+  twice, so each remote queue has to write its own guard, as `_once` in eric-redis-queues. Consider a parameter, e.g.
+  `repeat=False`.
+- **`QueueContract` misses cancellations that can lose messages**: it only cancels a pop that waits with nothing to take.
+  Add a pop cancelled while it takes a message, a cancelled push and a shutdown.
+- **Queues and storages can't be closed**: eric-redis-queues closes its connections in an async generator, that the event
+  loop finalises at shutdown. Consider an optional `aclose()`, only if a second backend needs it.
+- **`KvQueueRepository` keeps its storage private**: a subclass that deletes in bulk, as `RedisQueueRepository`, has to
+  keep its own reference and repeat the check for a redefined `delete`. `Queue.clear()`, see Design, may be the fix.
+- **`docs/source/upgrading_4.rst:16` says that eric-redis-queues doesn't support version 4 yet**: change it when its 4.0.0
+  is released.
+
 ## Other bugs
 
 - `SocketServer`: a client that leaves an idle stream is noticed only at the next message (needs a heartbeat).
@@ -53,7 +73,8 @@ in batches. Not measured: a real Redis, and other Python versions. To do, most i
 - **No `py.typed`**: type checkers ignore the installed package's hints. Add it, and a type check in CI.
 - **Importing the library configures logging** (`__init__.py:5`): applications see lines twice. Attach a `NullHandler` only.
 - **Deleting a channel leaves its messages in durable queues**: add an optional `Queue.clear()`, called by
-  `KvQueueRepository.delete`.
+  `KvQueueRepository.delete`. eric-redis-queues deletes those of its own plain queues, but
+  apparently not of those wrapped in a `ReliableQueue` *(read only)*.
 
 ## Found while adding async dispatch and batches (3.2.0)
 
