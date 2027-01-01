@@ -232,7 +232,8 @@ class ChannelRepository(ChannelRepositoryInterface[C]):
     cover other processes, other repository objects, even on the same storage, and direct use of
     :attr:`connections_repository`.
 
-    If an operation fails or is cancelled, part of it may have been done: repeat it.
+    If an operation fails or is cancelled, part of it may have been done: repeat it, or delete the channel. Meanwhile the
+    channel is loaded without the connections that are not completely stored.
 
     :param storage: Storage for channels configuration.
     :param connections_repository:
@@ -395,7 +396,7 @@ class ConnectionRepository(ConnectionRepositoryInterface):
             if connection_id in listeners and connection_id in queues:
                 connections.append(Connection(listeners[connection_id], queues[connection_id], connection_id))
             else:
-                # Deleted by another process since its id was read, or its data is damaged
+                # Persisting it was interrupted, another process is changing it, or its data is damaged
                 logger.warning(f'Connection {connection_id} skipped: its listener or queue is not stored')
         return connections
 
@@ -404,9 +405,10 @@ class ConnectionRepository(ConnectionRepositoryInterface):
         return await self._load_connection(data['id'])
 
     async def persist(self, channel_id: str, connection: Connection):
+        # Its id first, and deleted last: if this is interrupted, deleting the channel still finds the listener and queue
+        await self.__storage.upsert(f'{self._channel_prefix(channel_id)}{connection.id}', {'id': connection.id})
         await self.__listeners_repository.persist(connection_id=connection.id, listener=connection.listener)
         await self.__queues_repository.persist(connection_id=connection.id, queue=connection.queue)
-        await self.__storage.upsert(f'{self._channel_prefix(channel_id)}{connection.id}', {'id': connection.id})
 
     async def delete(self, channel_id: str, connection_id: str):
         await self.__listeners_repository.delete(connection_id=connection_id)

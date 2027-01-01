@@ -40,6 +40,25 @@ class StorageStuckOnOneKey(InMemoryStorage):
         await super().upsert(key, value)
 
 
+class InterruptedStorage(InMemoryStorage):
+    """Once **writes_left** is set, it accepts that many writes. The next one fails, or waits forever if **hangs** is set."""
+    def __init__(self, hangs: bool):
+        super().__init__()
+        self.hangs = hangs
+        self.writes_left: int | None = None
+        self.interrupted = asyncio.Event()
+
+    async def upsert(self, key, value):
+        if self.writes_left == 0:
+            self.interrupted.set()
+            if self.hangs:
+                await asyncio.Event().wait()
+            raise ConnectionError('backend down')
+        if self.writes_left is not None:
+            self.writes_left -= 1
+        await super().upsert(key, value)
+
+
 def create_repository(storage) -> ChannelRepository[SSEChannel]:
     return ChannelRepositoryBuilder(SSEChannel, storage).build()
 
@@ -113,6 +132,61 @@ class OverlappingOperations(IsolatedAsyncioTestCase):
             ticks += 1
 
         self.assertGreater(ticks, 5)
+
+
+class InterruptedPersist(IsolatedAsyncioTestCase):
+    """A new connection is being stored when the storage fails, or the operation is cancelled."""
+
+    # Whether it is cancelled, and how many of the three writes of the new connection are done before
+    INTERRUPTIONS = [(cancelled, written) for cancelled in (False, True) for written in range(3)]
+
+    async def interrupt(self, cancelled: bool, written: int):
+        self.storage = InterruptedStorage(hangs=cancelled)
+        self.repository = create_repository(self.storage)
+        self.channel = self.repository.create({})
+        self.stored = self.channel.add_connection()
+        await self.repository.persist(self.channel)
+        self.channel.add_connection()
+        self.storage.writes_left = len(self.storage.items) + written  # What is already stored is written again first
+
+        persisting = asyncio.create_task(self.repository.persist(self.channel))
+        await self.storage.interrupted.wait()
+        if cancelled:
+            persisting.cancel()
+        with self.assertRaises(asyncio.CancelledError if cancelled else ConnectionError):
+            await persisting
+        self.storage.writes_left = None
+
+    async def test_deleting_the_channel_leaves_nothing_in_the_storage(self):
+        for cancelled, written in self.INTERRUPTIONS:
+            with self.subTest(cancelled=cancelled, written=written):
+                await self.interrupt(cancelled, written)
+
+                await self.repository.delete(self.channel.id)
+
+                self.assertEqual({}, self.storage.items)
+
+    async def test_the_channel_is_loaded_without_the_incomplete_connection(self):
+        for cancelled, written in self.INTERRUPTIONS:
+            with self.subTest(cancelled=cancelled, written=written):
+                await self.interrupt(cancelled, written)
+
+                loaded = await self.repository.load_one(self.channel.id)
+
+                self.assertEqual([self.stored.id], [connection.id for connection in loaded.get_connections()])
+
+    async def test_persisting_again_completes_it(self):
+        for cancelled, written in self.INTERRUPTIONS:
+            with self.subTest(cancelled=cancelled, written=written):
+                await self.interrupt(cancelled, written)
+
+                await self.repository.persist(self.channel)
+
+                loaded = await self.repository.load_one(self.channel.id)
+                self.assertCountEqual(
+                    [connection.id for connection in self.channel.get_connections()],
+                    [connection.id for connection in loaded.get_connections()]
+                )
 
 
 class CustomChannels(IsolatedAsyncioTestCase):
