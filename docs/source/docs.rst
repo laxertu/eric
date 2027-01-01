@@ -8,6 +8,8 @@ Server Sent Events, so a web server can return a channel's stream as it is.
 Everything works in memory out of the box. Persistence, durable queues, error handling and custom channels are
 optional parts you add when you need them.
 
+Coming from version 3? See :doc:`upgrading_4`.
+
 A first example
 ---------------
 
@@ -23,9 +25,10 @@ The following code creates a channel, subscribes to it, sends a message and stre
 
     channel = SSEChannel()
     connection = channel.add_connection()
-    channel.dispatch(connection.id, Message(msg_type='welcome', msg_payload='Hello!'))
 
     async def main():
+        await channel.dispatch(connection.id, Message(msg_type='welcome', msg_payload='Hello!'))
+
         async for sse_event in channel.message_stream(connection.id):
             print(f'Received message: {sse_event}')
 
@@ -68,27 +71,47 @@ There are three ways to consume a connection's messages:
 
 * :meth:`~eric_sse.entities.AbstractChannel.message_stream`: an async stream, what a web server returns to a client.
   It starts the listener, waits for messages without consuming CPU, and ends when the listener is stopped.
-* :meth:`~eric_sse.entities.AbstractChannel.deliver_next` and
-  :meth:`~eric_sse.entities.AbstractChannel.wait_next`: one message at a time, synchronous or async, for code that
-  pulls messages itself. They require a started listener.
-* :meth:`~eric_sse.prefabs.DataProcessingChannel.process_queue`: runs the listener on every queued message in parallel,
-  in an executor, see :class:`~eric_sse.prefabs.DataProcessingChannel`.
+* :meth:`~eric_sse.entities.AbstractChannel.wait_next`: one message at a time, for code that pulls messages itself.
+  ``await channel.wait_next(connection_id, 5)`` waits up to 5 seconds. With 0 it takes a message already queued, or raises a
+  :class:`~eric_sse.exception.NoMessagesException` at once. It requires a started listener.
+* :meth:`~eric_sse.prefabs.DataProcessingChannel.process_queue`: processes the queued messages in parallel, in an executor,
+  and ends when the queue is empty. It's for heavy work: the listener must be a
+  :class:`~eric_sse.prefabs.DataProcessingListener`, whose plain :meth:`~eric_sse.prefabs.DataProcessingListener.process`
+  is called instead of ``on_message``. It requires a started listener too.
 
-From async code
----------------
+When a client leaves or comes back
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Waiting for messages is always async. Sending and persisting are plain methods, so with a remote backend, such as Redis,
-they block the event loop, and with it every other client, until the backend answers. In memory there is nothing to
-wait for: call them directly.
+* **A client leaves**: the web server cancels its stream. A message waiting in the queue stays there, but the one that
+  ``on_message`` is handling at that moment is lost, unless the queue is a :doc:`ReliableQueue <reliable_queue>`.
+* **A connection is replaced**: a stream belongs to the connection it started with, and so does a ``process_queue``. If
+  :meth:`~eric_sse.entities.AbstractChannel.register_connection` puts another connection with the same id in its place, they
+  end with an :class:`~eric_sse.exception.InvalidConnectionException`, as if the connection had been removed. If both
+  connections use the same queue, a stream that was already waiting may still take one message of the new client.
 
-With a remote backend:
+What to await
+-------------
 
-* to send to one connection, use :meth:`~eric_sse.entities.AbstractChannel.dispatch_async`;
-* run anything else in a thread, e.g. ``await asyncio.to_thread(channel.broadcast, message)``. If several of them can add,
-  remove or load connections of the same channel, use an executor with a single thread, so that they run one at a time.
+**If you await it, it may wait for a backend. If it is a plain method, it never does.**
 
-Hooks, error handlers and ``on_message`` are plain methods too, and usually run on the event loop: they must not wait for
-anything slow.
+You don't need to know which queue or storage is behind a channel: the code is the same in memory and with a remote
+backend, and waiting never blocks the event loop.
+
+* **Await** everything that sends, delivers, stores or loads: ``dispatch``, ``broadcast``, ``wait_next``, and all the methods
+  of queues, storages and repositories except ``create``.
+* **Call** the rest: ``add_connection``, ``remove_connection``, a listener's ``start`` and ``stop``, a repository's ``create``.
+
+What you write follows the same rule. ``on_message`` and error handlers are ``async def``: they can await anything, e.g. send
+another message. Channel hooks, such as ``before_dispatch``, are plain methods that run on the event loop, so they must not
+wait for anything.
+
+Channels belong to one event loop. From another thread, hand the call over to that loop:
+
+.. code-block:: python
+
+    # loop is the one where the channel is used: asyncio.get_running_loop(), called there
+    future = asyncio.run_coroutine_threadsafe(channel.dispatch(connection_id, message), loop)
+    future.result(timeout=5)  # Optional: waits until it's sent, and raises its errors. Never call it in the loop's own thread
 
 Prefabs
 -------
@@ -113,6 +136,8 @@ Each part has its own extension point, so you only replace what you need:
      - Do this
    * - What happens when a message arrives
      - Subclass :class:`~eric_sse.listener.MessageQueueListener` and override :meth:`~eric_sse.listener.MessageQueueListener.on_message`
+   * - How messages are processed in parallel
+     - Subclass :class:`~eric_sse.prefabs.DataProcessingListener` and implement :meth:`~eric_sse.prefabs.DataProcessingListener.process`
    * - The output format
      - Override :meth:`~eric_sse.entities.AbstractChannel.adapt` and
        :meth:`~eric_sse.entities.AbstractChannel.adapt_error`, or extend
@@ -122,13 +147,10 @@ Each part has its own extension point, so you only replace what you need:
        :meth:`~eric_sse.entities.AbstractChannel.on_stream_end`, :meth:`~eric_sse.entities.AbstractChannel.before_dispatch`,
        :meth:`~eric_sse.entities.AbstractChannel.on_error`. They do nothing by default
    * - Where messages wait, e.g. a durable backend
-     - Implement a :class:`~eric_sse.queues.Queue`: only :meth:`~eric_sse.queues.Queue.push` and :meth:`~eric_sse.queues.Queue.pop` are required.
-       With a remote backend, override :meth:`~eric_sse.queues.Queue.push_async` and :meth:`~eric_sse.queues.Queue.wait_pop`
-       to use no threads, and :meth:`~eric_sse.queues.Queue.push_to_many` to make broadcasts faster
+     - Implement a :class:`~eric_sse.queues.Queue`: ``push`` and ``pop(timeout)``, see :ref:`writing-a-backend`
    * - Where channels and connections are stored
      - Implement a :class:`~eric_sse.repository.KvStorage` and give it to a
-       :class:`~eric_sse.builder.ChannelRepositoryBuilder`, see :doc:`persistence`. Override
-       :meth:`~eric_sse.repository.KvStorage.fetch_many` if it can read many keys at once
+       :class:`~eric_sse.builder.ChannelRepositoryBuilder`, see :doc:`persistence` and :ref:`writing-a-backend`
    * - What happens when a queue or a listener fails
      - Register error handlers, see :doc:`error_handling`, or use the :doc:`dead_letter` and :doc:`reliable_queue`
        patterns
@@ -139,6 +161,81 @@ never implicitly. Messages are stored by queues themselves, so sending never nee
 When you write your own storage, queue or channel, check it with the test suites in :doc:`contracts`. :doc:`howto_repository`
 shows how, step by step.
 
+.. _writing-a-backend:
+
+Writing a queue or a storage
+----------------------------
+
+All their methods are ``async def``:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Class
+     - Required
+     - Optional, to make fewer calls
+   * - :class:`~eric_sse.queues.Queue`
+     - ``push``, ``pop(timeout)``
+     - ``push_to_many``, used by broadcasts
+   * - :class:`~eric_sse.repository.KvStorage`
+     - ``fetch_one``, ``fetch_by_prefix``, ``upsert``, ``delete``
+     - ``fetch_many``, ``upsert_many``, ``delete_many``, used to load, persist and delete the connections of a channel
+
+Start with the required ones. By default, the optional ones call them once per item.
+
+Two rules apply to every method:
+
+1. **Don't block the event loop.** Use an async client, or run a blocking one in threads.
+2. **Change nothing after a cancellation.** When a client leaves, its task is cancelled, and with it the call to your
+   backend. Once the call has ended, it must write nothing more, and a message that ``pop`` has already taken must go
+   back to the queue.
+
+With an async client you usually get the second rule for free, except for a ``pop`` that needs several steps. With threads
+you don't: a thread goes on after a cancellation, so its late write could, for example, bring back a deleted channel.
+:func:`~eric_sse.cancellation.finish` waits for the thread before letting the cancellation through:
+
+.. code-block:: python
+
+    import asyncio
+
+    from eric_sse.cancellation import finish
+    from eric_sse.exception import NoMessagesException
+    from eric_sse.queues import Queue
+
+
+    def in_thread(function, *args):
+        return asyncio.get_running_loop().run_in_executor(None, function, *args)
+
+
+    class MyQueue(Queue):
+        def __init__(self, client):
+            self.client = client  # Its methods block
+
+        async def push(self, message):
+            await finish(lambda: in_thread(self.client.put, message))
+
+        async def pop(self, timeout=0):
+            deadline = asyncio.get_running_loop().time() + timeout
+            while True:
+                # undo is called only after a cancellation, with what take() returned
+                message = await finish(lambda: in_thread(self.client.take), undo=self.give_back)
+                if message is not None:
+                    return message
+                if asyncio.get_running_loop().time() >= deadline:
+                    raise NoMessagesException
+                await asyncio.sleep(0.05)
+
+        def give_back(self, message):
+            return in_thread(self._put_back, message)
+
+        def _put_back(self, message):
+            if message is not None:
+                self.client.put_first(message)
+
+Return the future of ``run_in_executor``, as above: with a coroutine, such as ``asyncio.to_thread``, the same call may
+run twice when the application shuts down. Don't wait for messages inside ``finish``, and give timeouts to remote calls, because a
+cancelled task doesn't end until ``finish`` does. :doc:`tutorial_kv_storage` has a complete queue and storage.
+
 Where to go next
 ----------------
 
@@ -146,6 +243,7 @@ Where to go next
 * :doc:`persistence`, :doc:`error_handling`, :doc:`dead_letter`, :doc:`reliable_queue` and :doc:`contracts`: one
   topic each.
 * :doc:`class_reference`: every class, generated from the source code.
+* :doc:`upgrading_4`: what to change in code written for version 3.
 
 
 .. toctree::

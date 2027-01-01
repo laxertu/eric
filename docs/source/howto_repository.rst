@@ -16,15 +16,16 @@ This is the whole test of :class:`~eric_sse.repository.InMemoryStorage`:
 .. literalinclude:: ../../test/test_repository_contract.py
     :language: python
 
-You extend :class:`~eric_sse.contracts.repository.ChannelRepositoryContract` together with ``unittest.TestCase``,
-and implement two methods:
+You extend :class:`~eric_sse.contracts.repository.ChannelRepositoryContract` together with
+``unittest.IsolatedAsyncioTestCase``, and implement two methods:
 
 * ``create_builder()`` returns a :class:`~eric_sse.builder.ChannelRepositoryBuilder` that uses your part. The
   contract builds the repository under test from it, once per test.
 * ``channel_data()`` returns the data the repository's ``create`` needs to create a channel of the builder's channel
   class. Leave ``channel_id`` out: the tests that need given ids add them.
 
-The contract is not a ``TestCase`` itself, so your test runner only collects your class.
+The contract is not a ``TestCase`` itself, so your test runner only collects your class. Its tests are async: with a plain
+``TestCase``, that would not run them, defining your class raises a ``TypeError``.
 
 2. Put your part in the builder
 -------------------------------
@@ -33,7 +34,7 @@ Write the same class for your part. What ``create_builder()`` returns depends on
 
 .. code-block:: python
 
-    from unittest import TestCase
+    from unittest import IsolatedAsyncioTestCase
 
     from eric_sse.builder import ChannelRepositoryBuilder
     from eric_sse.contracts.repository import ChannelRepositoryContract
@@ -42,7 +43,7 @@ Write the same class for your part. What ``create_builder()`` returns depends on
     from my_package import MyStorage
 
 
-    class MyStorageTestCase(ChannelRepositoryContract, TestCase):
+    class MyStorageTestCase(ChannelRepositoryContract, IsolatedAsyncioTestCase):
         def create_builder(self) -> ChannelRepositoryBuilder:
             # A storage for everything: channels, connections, listeners and queues
             return ChannelRepositoryBuilder(SSEChannel, MyStorage())
@@ -69,7 +70,7 @@ them fail. ``InMemoryStorage`` is new for every test. With a database or a file,
 
 .. code-block:: python
 
-    class MyStorageTestCase(ChannelRepositoryContract, TestCase):
+    class MyStorageTestCase(ChannelRepositoryContract, IsolatedAsyncioTestCase):
         def setUp(self):
             self.database = create_test_database()
 
@@ -78,6 +79,8 @@ them fail. ``InMemoryStorage`` is new for every test. With a database or a file,
 
         def create_builder(self) -> ChannelRepositoryBuilder:
             return ChannelRepositoryBuilder(SSEChannel, MyStorage(self.database))
+
+If cleaning up needs ``await``, use ``asyncSetUp`` and ``asyncTearDown``.
 
 If cleaning up is not possible, e.g. a shared server, give each builder its own namespace instead, such as a random
 key prefix.
@@ -121,6 +124,11 @@ Each test is a use case, and its name says what your part must do:
      - The ids of persisted channels can be read alone.
    * - ``test_connections_deleted_while_loading_their_channel_are_skipped``
      - A connection whose listener or queue is missing doesn't prevent loading its channel.
+   * - ``test_a_channel_with_incomplete_connections_can_be_deleted``
+     - Deleting a channel whose listeners or queues are partly missing, e.g. after an interrupted ``persist``, deletes all
+       the rest.
+   * - ``test_a_channel_deleted_while_it_is_being_persisted_leaves_nothing_behind``
+     - Simultaneous operations on a channel run one after the other.
    * - ``test_deleting_a_channel_twice_does_not_fail``
      - Deleting is idempotent.
    * - ``test_channels_whose_ids_share_a_prefix_do_not_mix``
@@ -133,9 +141,8 @@ Each test is a use case, and its name says what your part must do:
 * **A missing key raises the wrong error.** :meth:`~eric_sse.repository.KvStorage.fetch_one` must raise
   :class:`~eric_sse.exception.ItemNotFound`, not your database's own error, e.g. a ``KeyError``.
 * **Deleting a missing key raises.** :meth:`~eric_sse.repository.KvStorage.delete` must do nothing instead.
-* **Deletions break a running search.** Repositories delete keys while iterating the results of
-  :meth:`~eric_sse.repository.KvStorage.fetch_by_prefix`, so it must not iterate over a live view of your data, e.g.
-  collect the keys first.
+* **A method is not async, or a search yields its results.** All the methods are awaited, so they must be ``async def``, and
+  :meth:`~eric_sse.repository.KvStorage.fetch_by_prefix` must return a list: with ``yield`` it can't be awaited.
 * **Queues can't be stored.** If your storage serialises values, e.g. with ``pickle``, the default
   :class:`~eric_sse.queues.InMemoryQueue` fails, as it can only live in memory. Give the builder a durable queue with
   ``.queues(factory)``, that stores its messages itself, and test it with
@@ -143,6 +150,11 @@ Each test is a use case, and its name says what your part must do:
 * **Listeners can't be stored, or take too much space.** A listener that keeps live objects, such as its channel or a
   database client, must leave them out when it's serialised, e.g. in ``__getstate__``, and get them again on load. For
   the channel, use :meth:`~eric_sse.listener.MessageQueueListener.on_registered`, that is called on load too.
+
+**What the tests can't tell you**
+
+They pass also if your storage blocks the event loop, or writes something after its call has been cancelled. Check both
+yourself, see :ref:`writing-a-backend`.
 
 6. Keep it in your suite
 ------------------------
