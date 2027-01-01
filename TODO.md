@@ -37,10 +37,16 @@ in batches. Not measured: a real Redis, and other Python versions. To do, most i
 
 It is the first remote backend that uses the new contract. Most important first:
 
-- **The example in the docstring of `ReliableQueueContract` is wrong** (`contracts/reliable_queue.py:24`): the keys of the
-  repository and `in_flight` mix, and `wait_next` fails with `KeyError('deadline')`. Use one shared storage, with a
-  `PrefixedStorage(storage, f'{id}:')` for each queue, as `tests/test_contracts.py` of eric-redis-queues does. Not a
-  `RedisStorage` prefix per queue: each new one walks the whole Redis database once.
+- **`ReliableQueue` takes everything in its `in_flight` storage as its own, and nothing says so** (`queue_patterns.py:330`,
+  `341`): if two queues share it, a message not acknowledged in time can be delivered to another client, and its own never
+  gets it back; if a repository does, `wait_next` fails with `KeyError('deadline')`. Not new in 4.0.0 *(read only)*. Fix,
+  after a short design note: add a prefix from an id kept when pickled. It changes the stored keys: announce it in the
+  changelog. Queues pickled by 4.0.0 have no id: they could go on without a prefix, so that their messages are still found.
+  Meanwhile, say in `queue_patterns.py:199` and in "Durability" of `docs/source/reliable_queue.rst` that each queue needs
+  its own `PrefixedStorage`.
+- **The example in the docstring of `ReliableQueueContract` has that mistake** (`contracts/reliable_queue.py:24`): use one
+  shared storage, with a `PrefixedStorage(storage, f'{id}:')` for each queue, as `tests/test_contracts.py` of
+  eric-redis-queues. Not a `RedisStorage` prefix per queue: each new one walks the whole Redis database once.
 - **`finish` can't run its work at most once**: it starts it again if the event loop shuts down. A push must not be sent
   twice, so each remote queue has to write its own guard, as `_once` in eric-redis-queues. Consider a parameter, e.g.
   `repeat=False`.
