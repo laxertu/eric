@@ -212,7 +212,7 @@ See `SqliteStorage` in `examples/tutorial_kv_storage.py`.
 
 <a id="eric_sse.repository.KvStorage.fetch_by_prefix"></a>
 
-#### *abstractmethod async* fetch_by_prefix(prefix)
+#### *abstract async* fetch_by_prefix(prefix)
 
 Search by KV prefix. An empty prefix returns all items.
 
@@ -223,7 +223,7 @@ Search by KV prefix. An empty prefix returns all items.
 
 <a id="eric_sse.repository.KvStorage.upsert"></a>
 
-#### *abstractmethod async* upsert(key, value)
+#### *abstract async* upsert(key, value)
 
 Updates or inserts a value given its corresponding key
 
@@ -247,7 +247,7 @@ one call: persisting a channel writes all its connections, listeners and queues 
 
 <a id="eric_sse.repository.KvStorage.fetch_one"></a>
 
-#### *abstractmethod async* fetch_one(key)
+#### *abstract async* fetch_one(key)
 
 Return value correspondant to key
 
@@ -272,7 +272,7 @@ one call: loading a channel reads all its listeners and queues through it.
 
 <a id="eric_sse.repository.KvStorage.delete"></a>
 
-#### *abstractmethod async* delete(key)
+#### *abstract async* delete(key)
 
 Idempotent deletion. Do not throw an error on invalid key
 
@@ -911,7 +911,7 @@ Generic in the class of queues it creates, loads and persists.
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.create"></a>
 
-#### *abstractmethod* create()
+#### *abstract* create()
 
 Creates a new queue. It is not persisted.
 
@@ -920,7 +920,7 @@ Creates a new queue. It is not persisted.
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.load"></a>
 
-#### *abstractmethod async* load(connection_id)
+#### *abstract async* load(connection_id)
 
 Loads a queue given the connection id it belongs to.
 
@@ -943,7 +943,7 @@ Calls [`load()`](#eric_sse.interfaces.QueueRepositoryInterface.load) for each on
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.persist"></a>
 
-#### *abstractmethod async* persist(connection_id, queue)
+#### *abstract async* persist(connection_id, queue)
 
 Persists queue and assign to connection.
 
@@ -963,7 +963,7 @@ Calls [`persist()`](#eric_sse.interfaces.QueueRepositoryInterface.persist) for e
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.delete"></a>
 
-#### *abstractmethod async* delete(connection_id)
+#### *abstract async* delete(connection_id)
 
 Deletes a queue given the connection id it belongs to.
 
@@ -990,7 +990,7 @@ Generic in the class of listeners it creates, loads and persists.
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.create"></a>
 
-#### *abstractmethod* create()
+#### *abstract* create()
 
 Creates a new listener. It is not persisted.
 
@@ -999,7 +999,7 @@ Creates a new listener. It is not persisted.
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.load"></a>
 
-#### *abstractmethod async* load(connection_id)
+#### *abstract async* load(connection_id)
 
 Loads a listener given the connection id it belongs to.
 
@@ -1022,7 +1022,7 @@ Calls [`load()`](#eric_sse.interfaces.ListenerRepositoryInterface.load) for each
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.persist"></a>
 
-#### *abstractmethod async* persist(connection_id, listener)
+#### *abstract async* persist(connection_id, listener)
 
 Persists listener and assign to connection.
 
@@ -1042,7 +1042,7 @@ Calls [`persist()`](#eric_sse.interfaces.ListenerRepositoryInterface.persist) fo
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.delete"></a>
 
-#### *abstractmethod async* delete(connection_id)
+#### *abstract async* delete(connection_id)
 
 Deleted a listener given the connection id it belongs to.
 
@@ -1079,7 +1079,7 @@ Channel repositories inject it as **connections_factory** into the channels they
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.load_ids"></a>
 
-#### *abstractmethod async* load_ids(channel_id)
+#### *abstract async* load_ids(channel_id)
 
 Ids of the connections managed by a given channel, without loading their listeners and queues.
 
@@ -1090,7 +1090,7 @@ Ids of the connections managed by a given channel, without loading their listene
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.load_all"></a>
 
-#### *abstractmethod async* load_all(channel_id)
+#### *abstract async* load_all(channel_id)
 
 Loads all connections managed by a given channel
 
@@ -1101,7 +1101,7 @@ Loads all connections managed by a given channel
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.load_one"></a>
 
-#### *abstractmethod async* load_one(channel_id, connection_id)
+#### *abstract async* load_one(channel_id, connection_id)
 
 Loads a connection given the connection and channel id it belongs to.
 
@@ -1113,7 +1113,7 @@ Loads a connection given the connection and channel id it belongs to.
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.persist"></a>
 
-#### *abstractmethod async* persist(channel_id, connection)
+#### *abstract async* persist(channel_id, connection)
 
 Persists a connection and assign it to a channel.
 
@@ -1135,7 +1135,7 @@ Calls [`persist()`](#eric_sse.interfaces.ConnectionRepositoryInterface.persist) 
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.delete"></a>
 
-#### *abstractmethod async* delete(channel_id, connection_id)
+#### *abstract async* delete(channel_id, connection_id)
 
 Deletes a connection given the connection and channel id it belongs to.
 
@@ -1171,7 +1171,7 @@ Repository to be used to persist connections. It is also the connections factory
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.load_all"></a>
 
-#### *abstractmethod async* load_all()
+#### *abstract async* load_all()
 
 Loads all channels
 
@@ -1189,7 +1189,7 @@ Ids of all channels. Loads the channels: override it if ids can be read alone.
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.load_one"></a>
 
-#### *abstractmethod async* load_one(channel_id)
+#### *abstract async* load_one(channel_id)
 
 Loads a channel given its it
 
@@ -1200,7 +1200,7 @@ Loads a channel given its it
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.persist"></a>
 
-#### *abstractmethod async* persist(channel)
+#### *abstract async* persist(channel)
 
 Persists a channel
 
@@ -1209,7 +1209,7 @@ Persists a channel
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.delete"></a>
 
-#### *abstractmethod async* delete(channel_id)
+#### *abstract async* delete(channel_id)
 
 Deletes a channel given its it
 
@@ -1218,7 +1218,7 @@ Deletes a channel given its it
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.create"></a>
 
-#### *abstractmethod* create(channel_data)
+#### *abstract* create(channel_data)
 
 Creates a new channel and configures it depending on channel_data.
 

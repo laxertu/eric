@@ -288,7 +288,7 @@ Builds a channel from a [`to_dict()`](#eric_sse.entities.AbstractChannel.to_dict
 
 <a id="eric_sse.entities.AbstractChannel.adapt"></a>
 
-#### *abstractmethod* adapt(msg)
+#### *abstract* adapt(msg)
 
 Models output of channel streams
 
@@ -299,7 +299,7 @@ Models output of channel streams
 
 <a id="eric_sse.entities.AbstractChannel.adapt_error"></a>
 
-#### *abstractmethod* adapt_error(exception)
+#### *abstract* adapt_error(exception)
 
 Models errors in channel streams, see [`message_stream()`](#eric_sse.entities.AbstractChannel.message_stream).
 
@@ -596,7 +596,7 @@ Bases: [`ABC`](https://docs.python.org/3/library/abc.html#abc.ABC), [`Generic`](
 
 <a id="eric_sse.connection.ConnectionsFactory.create"></a>
 
-#### *abstractmethod* create(listener=None)
+#### *abstract* create(listener=None)
 
 Creates a connection
 
@@ -659,7 +659,7 @@ See `SqliteQueue` in `examples/tutorial_kv_storage.py`.
 
 <a id="eric_sse.queues.Queue.push"></a>
 
-#### *abstractmethod async* push(message)
+#### *abstract async* push(message)
 
 Adds a message. If it is cancelled, the message may have been pushed or not.
 
@@ -670,7 +670,7 @@ Adds a message. If it is cancelled, the message may have been pushed or not.
 
 <a id="eric_sse.queues.Queue.pop"></a>
 
-#### *abstractmethod async* pop(timeout=0)
+#### *abstract async* pop(timeout=0)
 
 Next message from the queue.
 

@@ -104,7 +104,7 @@ can’t be pickled, and changes made to it by [`process()`](#eric_sse.prefabs.Da
 
 <a id="eric_sse.prefabs.DataProcessingListener.process"></a>
 
-#### *abstractmethod* process(msg)
+#### *abstract* process(msg)
 
 Processes a message. It is a plain method, as it runs in a thread or a process of the executor: it can block,
 and with threads it must be thread-safe.
