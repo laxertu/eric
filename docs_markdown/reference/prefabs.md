@@ -104,7 +104,7 @@ can’t be pickled, and changes made to it by [`process()`](#eric_sse.prefabs.Da
 
 <a id="eric_sse.prefabs.DataProcessingListener.process"></a>
 
-#### *abstract* process(msg)
+#### *abstractmethod* process(msg)
 
 Processes a message. It is a plain method, as it runs in a thread or a process of the executor: it can block,
 and with threads it must be thread-safe.
@@ -288,9 +288,13 @@ Dispatches **msg** to connection **receiver_id**, signed with this listener’s 
 Executes action corresponding to message’s type, and dispatches its responses to the sender. Messages without
 an action are ignored.
 
+All the responses go to the same connection: if the sender’s one is removed or replaced meanwhile, see
+[`register_connection()`](entities.md#eric_sse.entities.AbstractChannel.register_connection), the remaining ones are not sent, and an
+[`InvalidConnectionException`](exceptions.md#eric_sse.exception.InvalidConnectionException) is raised.
+
 Actions are plain functions that run on the event loop, so they must not wait for anything slow.
 
-Errors raised by the action are not handled here: the channel passes them to its listener error handlers.
+Errors are not handled here: the channel passes them to its listener error handlers.
 
 * **Parameters:**
   **msg** ([*SignedMessage*](entities.md#eric_sse.message.SignedMessage))

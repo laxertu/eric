@@ -16,65 +16,65 @@
     document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
     document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
   </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=dfe6caa3a7d634c4db9b" rel="stylesheet" />
-<link href="../_static/styles/bootstrap.css?digest=dfe6caa3a7d634c4db9b" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=dfe6caa3a7d634c4db9b" rel="stylesheet" />
-
-  
-  <link href="../_static/vendor/fontawesome/6.5.2/css/all.min.css?digest=dfe6caa3a7d634c4db9b" rel="stylesheet" />
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="../_static/vendor/fontawesome/6.5.2/webfonts/fa-solid-900.woff2" />
-<link rel="preload" as="font" type="font/woff2" crossorigin href="../_static/vendor/fontawesome/6.5.2/webfonts/fa-brands-400.woff2" />
-<link rel="preload" as="font" type="font/woff2" crossorigin href="../_static/vendor/fontawesome/6.5.2/webfonts/fa-regular-400.woff2" />
+  <link href="../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
-    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=eba8b062" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=4418a689" />
   
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=dfe6caa3a7d634c4db9b" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=dfe6caa3a7d634c4db9b" />
-  <script src="../_static/vendor/fontawesome/6.5.2/js/all.min.js?digest=dfe6caa3a7d634c4db9b"></script>
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
     <script src="../_static/documentation_options.js?v=9eb32ce0"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-    <script src="../_static/scripts/sphinx-book-theme.js?v=887ef09a"></script>
+    <script src="../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'reference/contracts';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Exceptions" href="exceptions.html" />
     <link rel="prev" title="Profiling" href="profiling.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
   </head>
-  
-  
-  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
-
+  <body data-default-mode="">
   
   
   <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
   
   <div id="pst-scroll-pixel-helper"></div>
   
   <button type="button" class="btn rounded-pill" id="pst-back-to-top">
     <i class="fa-solid fa-arrow-up"></i>Back to top</button>
-
   
-  <input type="checkbox"
-          class="sidebar-toggle"
-          id="pst-primary-sidebar-checkbox"/>
-  <label class="overlay overlay-primary" for="pst-primary-sidebar-checkbox"></label>
   
-  <input type="checkbox"
-          class="sidebar-toggle"
-          id="pst-secondary-sidebar-checkbox"/>
-  <label class="overlay overlay-secondary" for="pst-secondary-sidebar-checkbox"></label>
   
-  <div class="search-button__wrapper">
-    <div class="search-button__overlay"></div>
-    <div class="search-button__search-container">
+  
+  <dialog id="pst-search-dialog">
+    
 <form class="bd-search d-flex align-items-center"
       action="../search.html"
       method="get">
@@ -82,7 +82,6 @@
   <input type="search"
          class="form-control"
          name="q"
-         id="search-input"
          placeholder="Search..."
          aria-label="Search..."
          autocomplete="off"
@@ -90,15 +89,59 @@
          autocapitalize="off"
          spellcheck="false"/>
   <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
-</form></div>
-  </div>
+</form>
+  </dialog>
 
   <div class="pst-async-banner-revealer d-none">
   <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
 </div>
 
   
-    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
     </header>
   
 
@@ -107,7 +150,8 @@
       
       
       
-      <div class="bd-sidebar-primary bd-sidebar">
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
   
@@ -137,15 +181,11 @@
 </a></div>
         <div class="sidebar-primary-item">
 
- <script>
- document.write(`
-   <button class="btn search-button-field search-button__button" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
-    <i class="fa-solid fa-magnifying-glass"></i>
-    <span class="search-button__default-text">Search</span>
-    <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
-   </button>
- `);
- </script></div>
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button></div>
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
         <ul class="current nav bd-sidenav">
@@ -183,6 +223,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../devs.html">Developers section</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -191,9 +232,14 @@
   
   
   <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
   </div>
-  
-  <div id="rtd-footer-container"></div>
 
 
       </div>
@@ -275,7 +321,7 @@
 
 
 <button onclick="toggleFullScreen()"
-  class="btn btn-sm btn-fullscreen-button"
+  class="btn btn-sm btn-fullscreen-button pst-navbar-icon"
   title="Fullscreen mode"
   data-bs-placement="bottom" data-bs-toggle="tooltip"
 >
@@ -289,25 +335,24 @@
 
 
 
-<script>
-document.write(`
-  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button" title="light/dark" aria-label="light/dark" data-bs-placement="bottom" data-bs-toggle="tooltip">
-    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light"></i>
-    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark"></i>
-    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"></i>
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
   </button>
-`);
-</script>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div>
 
 
-<script>
-document.write(`
-  <button class="btn btn-sm pst-navbar-icon search-button search-button__button" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
-  </button>
-`);
-</script>
-<button class="sidebar-toggle secondary-toggle btn btn-sm" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+</button>
+<button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <span class="fa-solid fa-list"></span>
 </button>
 </div></div>
@@ -329,7 +374,7 @@ document.write(`
                 <h2> Contents </h2>
             </div>
             <nav aria-label="Page">
-                <ul class="visible nav section-nav flex-column">
+                <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-eric_sse.contracts.repository">Repositories</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.repository.ChannelRepositoryContract"><code class="docutils literal notranslate"><span class="pre">ChannelRepositoryContract</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.repository.ChannelRepositoryContract.create_builder"><code class="docutils literal notranslate"><span class="pre">create_builder()</span></code></a></li>
@@ -410,7 +455,7 @@ document.write(`
 <span id="repositories"></span><h2>Repositories<a class="headerlink" href="#module-eric_sse.contracts.repository" title="Link to this heading">#</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.contracts.repository.ChannelRepositoryContract">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ChannelRepositoryContract</span></span><a class="headerlink" href="#eric_sse.contracts.repository.ChannelRepositoryContract" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ChannelRepositoryContract</span></span><a class="headerlink" href="#eric_sse.contracts.repository.ChannelRepositoryContract" title="Link to this definition">#</a></dt>
 <dd><p>Use cases every channel repository has to satisfy, whatever its storages or custom repositories.</p>
 <p>The fixture is a <a class="reference internal" href="persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a>: to check a custom part, subclass this
 together with <code class="docutils literal notranslate"><span class="pre">IsolatedAsyncioTestCase</span></code> and return a builder configured with it:</p>
@@ -425,7 +470,7 @@ together with <code class="docutils literal notranslate"><span class="pre">Isola
 <p>Not a <code class="docutils literal notranslate"><span class="pre">TestCase</span></code> itself, so the abstract class is not collected.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.repository.ChannelRepositoryContract.create_builder">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.repository.ChannelRepositoryContract.create_builder" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.repository.ChannelRepositoryContract.create_builder" title="Link to this definition">#</a></dt>
 <dd><p>Returns the builder under test. Called once per test.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -436,7 +481,7 @@ together with <code class="docutils literal notranslate"><span class="pre">Isola
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.repository.ChannelRepositoryContract.channel_data">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.repository.ChannelRepositoryContract.channel_data" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.repository.ChannelRepositoryContract.channel_data" title="Link to this definition">#</a></dt>
 <dd><p>Returns the data passed to the built repository’s <code class="docutils literal notranslate"><span class="pre">create</span></code> to create a channel of the builder’s
 channel class. Without <code class="docutils literal notranslate"><span class="pre">channel_id</span></code>: tests that need a given id add it, the other ones need generated ids,
 so that each call creates a different channel.</p>
@@ -454,7 +499,7 @@ so that each call creates a different channel.</p>
 <span id="channels"></span><h2>Channels<a class="headerlink" href="#module-eric_sse.contracts.channel" title="Link to this heading">#</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.contracts.channel.ChannelContract">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ChannelContract</span></span><a class="headerlink" href="#eric_sse.contracts.channel.ChannelContract" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ChannelContract</span></span><a class="headerlink" href="#eric_sse.contracts.channel.ChannelContract" title="Link to this definition">#</a></dt>
 <dd><p>Use cases every channel class has to satisfy: managing connections and delivering messages.</p>
 <p>The fixture is a <a class="reference internal" href="persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a> for the channel class:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">MyChannelTestCase</span><span class="p">(</span><span class="n">ChannelContract</span><span class="p">,</span> <span class="n">IsolatedAsyncioTestCase</span><span class="p">):</span>
@@ -469,7 +514,7 @@ so that each call creates a different channel.</p>
 Not a <code class="docutils literal notranslate"><span class="pre">TestCase</span></code> itself, so the abstract class is not collected.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.channel.ChannelContract.create_builder">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.channel.ChannelContract.create_builder" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.channel.ChannelContract.create_builder" title="Link to this definition">#</a></dt>
 <dd><p>Returns the builder under test. Called once per test.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -480,7 +525,7 @@ Not a <code class="docutils literal notranslate"><span class="pre">TestCase</spa
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.channel.ChannelContract.channel_data">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.channel.ChannelContract.channel_data" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.channel.ChannelContract.channel_data" title="Link to this definition">#</a></dt>
 <dd><p>Returns the data passed to the built repository’s <code class="docutils literal notranslate"><span class="pre">create</span></code>, see <code class="docutils literal notranslate"><span class="pre">ChannelRepositoryContract</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -496,7 +541,7 @@ Not a <code class="docutils literal notranslate"><span class="pre">TestCase</spa
 <span id="error-handling"></span><h2>Error handling<a class="headerlink" href="#module-eric_sse.contracts.error_handling" title="Link to this heading">#</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.contracts.error_handling.ChannelErrorHandlingContract">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ChannelErrorHandlingContract</span></span><a class="headerlink" href="#eric_sse.contracts.error_handling.ChannelErrorHandlingContract" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ChannelErrorHandlingContract</span></span><a class="headerlink" href="#eric_sse.contracts.error_handling.ChannelErrorHandlingContract" title="Link to this definition">#</a></dt>
 <dd><p>Use cases every channel class has to satisfy when queues and listeners fail.</p>
 <p>The fixture is a <a class="reference internal" href="persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a> for the channel class. Tests replace its
 listeners and queues with failing ones where needed:</p>
@@ -511,7 +556,7 @@ listeners and queues with failing ones where needed:</p>
 <p>Not a <code class="docutils literal notranslate"><span class="pre">TestCase</span></code> itself, so the abstract class is not collected.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.error_handling.ChannelErrorHandlingContract.create_builder">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.error_handling.ChannelErrorHandlingContract.create_builder" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.error_handling.ChannelErrorHandlingContract.create_builder" title="Link to this definition">#</a></dt>
 <dd><p>Returns the builder under test. Called once per scenario.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -522,7 +567,7 @@ listeners and queues with failing ones where needed:</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.error_handling.ChannelErrorHandlingContract.channel_data">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.error_handling.ChannelErrorHandlingContract.channel_data" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.error_handling.ChannelErrorHandlingContract.channel_data" title="Link to this definition">#</a></dt>
 <dd><p>Returns the data passed to the built repository’s <code class="docutils literal notranslate"><span class="pre">create</span></code>, see <code class="docutils literal notranslate"><span class="pre">ChannelRepositoryContract</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -538,7 +583,7 @@ listeners and queues with failing ones where needed:</p>
 <span id="queues"></span><h2>Queues<a class="headerlink" href="#module-eric_sse.contracts.queue" title="Link to this heading">#</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.contracts.queue.QueueContract">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">QueueContract</span></span><a class="headerlink" href="#eric_sse.contracts.queue.QueueContract" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">QueueContract</span></span><a class="headerlink" href="#eric_sse.contracts.queue.QueueContract" title="Link to this definition">#</a></dt>
 <dd><p>Use cases every <a class="reference internal" href="entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a> implementation has to satisfy.</p>
 <p>The fixture is a <a class="reference internal" href="persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a> creating queues of the class under test:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">RedisQueueTestCase</span><span class="p">(</span><span class="n">QueueContract</span><span class="p">,</span> <span class="n">IsolatedAsyncioTestCase</span><span class="p">):</span>
@@ -552,7 +597,7 @@ listeners and queues with failing ones where needed:</p>
 <p>Not a <code class="docutils literal notranslate"><span class="pre">TestCase</span></code> itself, so the abstract class is not collected.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.queue.QueueContract.create_builder">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.queue.QueueContract.create_builder" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.queue.QueueContract.create_builder" title="Link to this definition">#</a></dt>
 <dd><p>Returns the builder under test. Called once per test.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -563,7 +608,7 @@ listeners and queues with failing ones where needed:</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.queue.QueueContract.channel_data">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.queue.QueueContract.channel_data" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.queue.QueueContract.channel_data" title="Link to this definition">#</a></dt>
 <dd><p>Returns the data passed to the built repository’s <code class="docutils literal notranslate"><span class="pre">create</span></code>, see <code class="docutils literal notranslate"><span class="pre">ChannelRepositoryContract</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -579,7 +624,7 @@ listeners and queues with failing ones where needed:</p>
 <span id="reliable-queues"></span><h2>Reliable queues<a class="headerlink" href="#module-eric_sse.contracts.reliable_queue" title="Link to this heading">#</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.contracts.reliable_queue.ReliableQueueContract">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ReliableQueueContract</span></span><a class="headerlink" href="#eric_sse.contracts.reliable_queue.ReliableQueueContract" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ReliableQueueContract</span></span><a class="headerlink" href="#eric_sse.contracts.reliable_queue.ReliableQueueContract" title="Link to this definition">#</a></dt>
 <dd><p>Use cases every <a class="reference internal" href="queue_patterns.html#eric_sse.queue_patterns.ReliableQueue" title="eric_sse.queue_patterns.ReliableQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableQueue</span></code></a> setup has to satisfy, whatever its inner queue
 and in-flight storage.</p>
 <p>The fixture is a <a class="reference internal" href="persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a> whose queues are reliable queues with the
@@ -598,7 +643,7 @@ given visibility timeout:</p>
 Not a <code class="docutils literal notranslate"><span class="pre">TestCase</span></code> itself, so the abstract class is not collected.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.reliable_queue.ReliableQueueContract.create_builder">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">visibility_timeout</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.reliable_queue.ReliableQueueContract.create_builder" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">create_builder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">visibility_timeout</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.reliable_queue.ReliableQueueContract.create_builder" title="Link to this definition">#</a></dt>
 <dd><p>Returns the builder under test, creating reliable queues with <strong>visibility_timeout</strong>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -612,7 +657,7 @@ Not a <code class="docutils literal notranslate"><span class="pre">TestCase</spa
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.reliable_queue.ReliableQueueContract.channel_data">
-<em class="property"><span class="pre">abstract</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.reliable_queue.ReliableQueueContract.channel_data" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">channel_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.reliable_queue.ReliableQueueContract.channel_data" title="Link to this definition">#</a></dt>
 <dd><p>Returns the data passed to the built repository’s <code class="docutils literal notranslate"><span class="pre">create</span></code>, see <code class="docutils literal notranslate"><span class="pre">ChannelRepositoryContract</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -629,11 +674,11 @@ Not a <code class="docutils literal notranslate"><span class="pre">TestCase</spa
 <p>Test doubles used by contracts, e.g. parts that always fail and error handlers recording what they handle.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenQueue">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">BrokenQueue</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">BrokenQueue</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue" title="Link to this definition">#</a></dt>
 <dd><p>Fails on every operation. Holds no state, so serialising storages can persist it.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenQueue.push">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue.push" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue.push" title="Link to this definition">#</a></dt>
 <dd><p>Adds a message. If it is cancelled, the message may have been pushed or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -647,11 +692,11 @@ Not a <code class="docutils literal notranslate"><span class="pre">TestCase</spa
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenQueue.pop">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue.pop" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue.pop" title="Link to this definition">#</a></dt>
 <dd><p>Next message from the queue.</p>
 <p>If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
-queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
-<code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code> can’t stop a call that is about to take a message. <a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. <a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>
 helps with it, see <code class="docutils literal notranslate"><span class="pre">SqliteQueue</span></code> in <code class="docutils literal notranslate"><span class="pre">examples/tutorial_kv_storage.py</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -669,10 +714,10 @@ helps with it, see <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenListener">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">BrokenListener</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenListener" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">BrokenListener</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenListener" title="Link to this definition">#</a></dt>
 <dd><dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenListener.on_message">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenListener.on_message" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenListener.on_message" title="Link to this definition">#</a></dt>
 <dd><p>Event handler. The channel awaits it when a message is delivered, before returning the message to the client.</p>
 <p>It runs on the event loop: await what takes time, and run blocking code in a thread, e.g. with
 <code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code>. Meanwhile other connections go on, while the next messages of this one wait.</p>
@@ -690,7 +735,7 @@ helps with it, see <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingQueuingErrorHandler">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">RecordingQueuingErrorHandler</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">RecordingQueuingErrorHandler</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler" title="Link to this definition">#</a></dt>
 <dd><dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingQueuingErrorHandler.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler.__init__" title="Link to this definition">#</a></dt>
@@ -698,7 +743,7 @@ helps with it, see <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_push_error">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_push_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_push_error" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_push_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_push_error" title="Link to this definition">#</a></dt>
 <dd><p>Called when pushing <strong>msg</strong> to the queue of connection <strong>connection_id</strong> fails. The exception is re-raised afterwards.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -713,7 +758,7 @@ helps with it, see <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_pop_error">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_pop_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_pop_error" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_pop_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_pop_error" title="Link to this definition">#</a></dt>
 <dd><p>Called when popping from the queue of connection <strong>connection_id</strong> fails. The exception is re-raised afterwards.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -729,7 +774,7 @@ helps with it, see <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingListenerErrorHandler">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">RecordingListenerErrorHandler</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingListenerErrorHandler" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">RecordingListenerErrorHandler</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingListenerErrorHandler" title="Link to this definition">#</a></dt>
 <dd><dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingListenerErrorHandler.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingListenerErrorHandler.__init__" title="Link to this definition">#</a></dt>
@@ -737,7 +782,7 @@ helps with it, see <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingListenerErrorHandler.handle_on_message_error">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_on_message_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingListenerErrorHandler.handle_on_message_error" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_on_message_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingListenerErrorHandler.handle_on_message_error" title="Link to this definition">#</a></dt>
 <dd><p>Called when <a class="reference internal" href="entities.html#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a> of connection <strong>connection_id</strong> fails,
 or <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a> if it runs in a
 <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingChannel" title="eric_sse.prefabs.DataProcessingChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingChannel</span></code></a>. The exception is not re-raised: <strong>msg</strong> is delivered anyway.</p>
@@ -793,15 +838,17 @@ or <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcess
             
             
               
-                <div class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
-  <div class="sidebar-secondary-item">
-  <div class="page-toc tocsection onthispage">
+  <div class="sidebar-secondary-item"><div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
     <i class="fa-solid fa-list"></i> Contents
   </div>
-  <nav class="bd-toc-nav page-toc">
-    <ul class="visible nav section-nav flex-column">
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-eric_sse.contracts.repository">Repositories</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.repository.ChannelRepositoryContract"><code class="docutils literal notranslate"><span class="pre">ChannelRepositoryContract</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.repository.ChannelRepositoryContract.create_builder"><code class="docutils literal notranslate"><span class="pre">create_builder()</span></code></a></li>
@@ -906,8 +953,8 @@ By Luca Stretti
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script src="../_static/scripts/bootstrap.js?digest=dfe6caa3a7d634c4db9b"></script>
-<script src="../_static/scripts/pydata-sphinx-theme.js?digest=dfe6caa3a7d634c4db9b"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
 
   <footer class="bd-footer">
   </footer>

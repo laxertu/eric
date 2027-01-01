@@ -8,6 +8,7 @@
    devs
    upgrading_4
    changelog
+   Previous versions <https://github.com/laxertu/eric/tree/master/docs_archive>
 
 The lightweight library for async messaging nobody expects.
 ===========================================================

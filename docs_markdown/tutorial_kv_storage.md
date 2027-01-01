@@ -30,7 +30,8 @@ need a `persist()`.
 A queue only has to implement [`push()`](reference/entities.md#eric_sse.queues.Queue.push) and [`pop()`](reference/entities.md#eric_sse.queues.Queue.pop), and both are
 async. `sqlite3` blocks while it works, so here every query runs in a thread. When a client leaves, its pop is cancelled
 but the thread goes on: [`finish()`](reference/cancellation.md#eric_sse.cancellation.finish) waits for it, and a message it has already taken goes back to
-its place. With an async client you wouldn’t need threads. [Writing a queue or a storage](docs.md#writing-a-backend) explains the rules.
+its place. With an async client you wouldn’t need threads, but you would have to check what it does when a call is
+cancelled. [Writing a queue or a storage](docs.md#writing-a-backend) explains the rules.
 
 ```python
 """

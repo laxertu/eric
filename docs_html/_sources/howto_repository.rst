@@ -153,8 +153,8 @@ Each test is a use case, and its name says what your part must do:
 
 **What the tests can't tell you**
 
-They pass also if your storage blocks the event loop, or writes something after its call has been cancelled. Check both
-yourself, see :ref:`writing-a-backend`.
+They pass also if your storage blocks the event loop, or writes something after its call has been cancelled, which can happen
+with async clients too. Check both yourself, see :ref:`writing-a-backend`.
 
 6. Keep it in your suite
 ------------------------

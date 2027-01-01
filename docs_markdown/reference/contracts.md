@@ -30,7 +30,7 @@ Not a `TestCase` itself, so the abstract class is not collected.
 
 <a id="eric_sse.contracts.repository.ChannelRepositoryContract.create_builder"></a>
 
-#### *abstract* create_builder()
+#### *abstractmethod* create_builder()
 
 Returns the builder under test. Called once per test.
 
@@ -39,7 +39,7 @@ Returns the builder under test. Called once per test.
 
 <a id="eric_sse.contracts.repository.ChannelRepositoryContract.channel_data"></a>
 
-#### *abstract* channel_data()
+#### *abstractmethod* channel_data()
 
 Returns the data passed to the built repository’s `create` to create a channel of the builder’s
 channel class. Without `channel_id`: tests that need a given id add it, the other ones need generated ids,
@@ -76,7 +76,7 @@ Not a `TestCase` itself, so the abstract class is not collected.
 
 <a id="eric_sse.contracts.channel.ChannelContract.create_builder"></a>
 
-#### *abstract* create_builder()
+#### *abstractmethod* create_builder()
 
 Returns the builder under test. Called once per test.
 
@@ -85,7 +85,7 @@ Returns the builder under test. Called once per test.
 
 <a id="eric_sse.contracts.channel.ChannelContract.channel_data"></a>
 
-#### *abstract* channel_data()
+#### *abstractmethod* channel_data()
 
 Returns the data passed to the built repository’s `create`, see `ChannelRepositoryContract`.
 
@@ -120,7 +120,7 @@ Not a `TestCase` itself, so the abstract class is not collected.
 
 <a id="eric_sse.contracts.error_handling.ChannelErrorHandlingContract.create_builder"></a>
 
-#### *abstract* create_builder()
+#### *abstractmethod* create_builder()
 
 Returns the builder under test. Called once per scenario.
 
@@ -129,7 +129,7 @@ Returns the builder under test. Called once per scenario.
 
 <a id="eric_sse.contracts.error_handling.ChannelErrorHandlingContract.channel_data"></a>
 
-#### *abstract* channel_data()
+#### *abstractmethod* channel_data()
 
 Returns the data passed to the built repository’s `create`, see `ChannelRepositoryContract`.
 
@@ -163,7 +163,7 @@ Not a `TestCase` itself, so the abstract class is not collected.
 
 <a id="eric_sse.contracts.queue.QueueContract.create_builder"></a>
 
-#### *abstract* create_builder()
+#### *abstractmethod* create_builder()
 
 Returns the builder under test. Called once per test.
 
@@ -172,7 +172,7 @@ Returns the builder under test. Called once per test.
 
 <a id="eric_sse.contracts.queue.QueueContract.channel_data"></a>
 
-#### *abstract* channel_data()
+#### *abstractmethod* channel_data()
 
 Returns the data passed to the built repository’s `create`, see `ChannelRepositoryContract`.
 
@@ -211,7 +211,7 @@ Not a `TestCase` itself, so the abstract class is not collected.
 
 <a id="eric_sse.contracts.reliable_queue.ReliableQueueContract.create_builder"></a>
 
-#### *abstract* create_builder(visibility_timeout)
+#### *abstractmethod* create_builder(visibility_timeout)
 
 Returns the builder under test, creating reliable queues with **visibility_timeout**.
 
@@ -222,7 +222,7 @@ Returns the builder under test, creating reliable queues with **visibility_timeo
 
 <a id="eric_sse.contracts.reliable_queue.ReliableQueueContract.channel_data"></a>
 
-#### *abstract* channel_data()
+#### *abstractmethod* channel_data()
 
 Returns the data passed to the built repository’s `create`, see `ChannelRepositoryContract`.
 
@@ -261,8 +261,8 @@ Adds a message. If it is cancelled, the message may have been pushed or not.
 Next message from the queue.
 
 If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
-queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
-`asyncio.to_thread` can’t stop a call that is about to take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
 helps with it, see `SqliteQueue` in `examples/tutorial_kv_storage.py`.
 
 * **Parameters:**

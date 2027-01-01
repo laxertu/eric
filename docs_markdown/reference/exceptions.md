@@ -52,7 +52,8 @@ Raised when trying to fetch from an empty queue
 
 Raised when an unexpected error occurs while trying to fetch messages from a queue.
 
-Concrete implementations of `ObjectRepositoryInterface` should wrap here the unexpected exceptions they catch before raising.
+Concrete implementations of [`ChannelRepositoryInterface`](persistence.md#eric_sse.interfaces.ChannelRepositoryInterface) and the other repository interfaces
+should wrap here the unexpected exceptions they catch before raising.
 
 <a id="eric_sse.exception.StoppedListenerException"></a>
 

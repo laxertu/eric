@@ -36,6 +36,10 @@ persisted by queues themselves, so `dispatch` and `broadcast` do not need a `per
 If `persist` or `delete` fails or is cancelled, part of it may have been done. Repeat it, or delete the channel.
 Meanwhile the channel loads without the connections that are not completely stored.
 
+There is one exception: if a connection was replaced by another one with the same id, and persisting it is interrupted, it
+may load with the new listener and the old queue, with its messages. Repeat `persist` with the channel you have in
+memory before loading it.
+
 Operations on the same channel run one at a time, in the order you call them, and those on different channels don’t wait
 for each other. This works inside one repository object: create one and share it. It doesn’t cover other processes, other
 repository objects on the same storage, or a sequence of yours such as “load, change, persist”.

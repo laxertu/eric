@@ -8,6 +8,10 @@ await it, it may wait for a backend; if it is a plain method, it never does.**
 For most applications, upgrading means adding `await` and `async`. Steps 1, 2 and 7 are for everybody. Skip the others if
 you don’t use what they are about. Channels stored with version 3.2 can be loaded: the format hasn’t changed.
 
+There is one exception: a stored [`ProfiledListener`](reference/profiling.md#eric_sse.profiling.ProfiledListener) whose listener is now a
+[`DataProcessingListener`](reference/prefabs.md#eric_sse.prefabs.DataProcessingListener) (step 3). Messages are processed, but each one reports an
+`AttributeError`. Register a new `ProfiledListener` and persist the channel again.
+
 #### WARNING
 **eric-redis-queues and eric-api don’t support version 4 yet.** If you use them, stay on version 3 for now:
 `pip install "eric-sse<4"`. The documentation of version 3 is in the
@@ -155,35 +159,36 @@ pass in any case: search their output for `was never awaited`.
 
 ## All the changes
 
-| Before                                                                            | Now                                                                                            |
-|-----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
-| **Channels and listeners**                                                        |                                                                                                |
-| `channel.dispatch(...)`, `channel.broadcast(...)`                                 | `await` them                                                                                   |
-| `await channel.dispatch_async(...)`                                               | `await channel.dispatch(...)`                                                                  |
-| `channel.deliver_next(id)`                                                        | `await channel.wait_next(id, 0)`                                                               |
-| `def on_message`                                                                  | `async def on_message`                                                                         |
-| `on_message` used by `process_queue`                                              | Extend `DataProcessingListener` and implement `process`. Other listeners raise a `TypeError`   |
-| `process_queue` takes all the messages from the queue at once                     | At most `max_workers` at a time: if you stop early, the others stay in the queue               |
-| `listener.dispatch_to(...)` in distributed applications                           | `await` it. Actions are still plain functions                                                  |
-| A stream goes on after its connection is replaced by another one with the same id | It ends with an `InvalidConnectionException`, and so does `process_queue`                      |
-| `on_message` can’t be interrupted                                                 | A client that leaves cancels it, and its message is lost unless the queue is a `ReliableQueue` |
-| `_pop_next` and `_on_listener_error`, for channel subclasses                      | `await` them                                                                                   |
-| **Error handlers**                                                                |                                                                                                |
-| `def handle_push_error`, `handle_pop_error`, `handle_on_message_error`            | `async def`                                                                                    |
-| `DeadLetterHandler._dead_letter`                                                  | `async def`                                                                                    |
-| **Queues**                                                                        |                                                                                                |
-| `Queue.push`, `pop` and `push_to_many`                                            | `async def`                                                                                    |
-| `Queue.push_async`, `Queue.wait_pop`                                              | Removed: use `push` and `pop(timeout)`                                                         |
-| `InMemoryQueue` used from several threads                                         | Not thread-safe: use `asyncio.run_coroutine_threadsafe`                                        |
-| `ReliableQueue`: `ack`, `nack`, `requeue_expired`, `in_flight`                    | `await` them                                                                                   |
-| `ReliableQueue.pop` looks for expired messages every time                         | At most once per second: call `requeue_expired()` to do it at once                             |
-| **Persistence**                                                                   |                                                                                                |
-| Methods of `KvStorage` and of all the repositories, except `create`               | `async def`                                                                                    |
-| `load_all`, `load_ids` and `fetch_by_prefix` return an iterable                   | They return a list                                                                             |
-| **Profiling**                                                                     |                                                                                                |
-| `ProfiledQueue.wait_pop_stats`                                                    | `pop_stats`                                                                                    |
-| `ProfiledListener.on_message_stats`, for processed messages                       | `process_stats`                                                                                |
-| **Contracts**                                                                     |                                                                                                |
-| Mixed with `TestCase`                                                             | `IsolatedAsyncioTestCase`                                                                      |
+| Before                                                                            | Now                                                                                                             |
+|-----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| **Channels and listeners**                                                        |                                                                                                                 |
+| `channel.dispatch(...)`, `channel.broadcast(...)`                                 | `await` them                                                                                                    |
+| `await channel.dispatch_async(...)`                                               | `await channel.dispatch(...)`                                                                                   |
+| `channel.deliver_next(id)`                                                        | `await channel.wait_next(id, 0)`                                                                                |
+| `broadcast` calls `before_dispatch` for each connection just before its push      | It calls it for all of them before the first push                                                               |
+| `def on_message`                                                                  | `async def on_message`                                                                                          |
+| `on_message` used by `process_queue`                                              | Extend `DataProcessingListener` and implement `process`. Other listeners raise a `TypeError`                    |
+| `process_queue` takes all the messages from the queue at once                     | At most `max_workers` at a time: if you stop early, the others stay in the queue                                |
+| `listener.dispatch_to(...)` in distributed applications                           | `await` it. Actions are still plain functions                                                                   |
+| A stream goes on after its connection is replaced by another one with the same id | It ends with an `InvalidConnectionException`, and so does `process_queue`                                       |
+| `on_message` can’t be interrupted                                                 | A client that leaves cancels it, and its message is lost unless the queue is a `ReliableQueue`                  |
+| `_pop_next` and `_on_listener_error`, for channel subclasses                      | `await` them                                                                                                    |
+| **Error handlers**                                                                |                                                                                                                 |
+| `def handle_push_error`, `handle_pop_error`, `handle_on_message_error`            | `async def`                                                                                                     |
+| `DeadLetterHandler._dead_letter`                                                  | `async def`                                                                                                     |
+| **Queues**                                                                        |                                                                                                                 |
+| `Queue.push`, `pop` and `push_to_many`                                            | `async def`                                                                                                     |
+| `Queue.push_async`, `Queue.wait_pop`                                              | Removed: use `push` and `pop(timeout)`                                                                          |
+| `InMemoryQueue` used from several threads                                         | Not thread-safe: use `asyncio.run_coroutine_threadsafe`                                                         |
+| `ReliableQueue`: `ack`, `nack`, `requeue_expired`, `in_flight`                    | `await` them                                                                                                    |
+| `ReliableQueue.pop` looks for expired messages every time                         | At most once per second, or per `visibility_timeout` if it’s shorter: call `requeue_expired()` to do it at once |
+| **Persistence**                                                                   |                                                                                                                 |
+| Methods of `KvStorage` and of all the repositories, except `create`               | `async def`                                                                                                     |
+| `load_all`, `load_ids` and `fetch_by_prefix` return an iterable                   | They return a list                                                                                              |
+| **Profiling**                                                                     |                                                                                                                 |
+| `ProfiledQueue.wait_pop_stats`                                                    | `pop_stats`                                                                                                     |
+| `ProfiledListener.on_message_stats`, for processed messages                       | `process_stats`                                                                                                 |
+| **Contracts**                                                                     |                                                                                                                 |
+| Mixed with `TestCase`                                                             | `IsolatedAsyncioTestCase`                                                                                       |
 
 What’s new is in the [Changelog](changelog.md).

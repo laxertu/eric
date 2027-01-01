@@ -104,7 +104,7 @@ Adds a message. If it is cancelled, the message may have been pushed or not.
 
 Pushes each message to its queue, for backends that can do it in fewer calls, e.g. in a single round trip.
 
-Queues that don’t override it are pushed one by one, with [`push()`](#eric_sse.profiling.ProfiledQueue.push). If a class does, broadcasts call it once
+Queues that don’t override it are pushed one by one, with [`push()`](#eric_sse.profiling.ProfiledQueue.push). Broadcasts call it once per class,
 with all the queues of that class. Subclasses inherit the override: if one of them redefines [`push()`](#eric_sse.profiling.ProfiledQueue.push), it
 must redefine this method too.
 
@@ -124,8 +124,8 @@ If it is cancelled, each message may have been pushed or not.
 Next message from the queue.
 
 If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
-queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
-`asyncio.to_thread` can’t stop a call that is about to take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
 helps with it, see `SqliteQueue` in `examples/tutorial_kv_storage.py`.
 
 * **Parameters:**

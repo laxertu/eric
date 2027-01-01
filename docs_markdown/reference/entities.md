@@ -215,8 +215,8 @@ Registers a handler for errors raised by listeners. Handlers are called in regis
 Raises an [`InvalidConnectionException`](exceptions.md#eric_sse.exception.InvalidConnectionException) if **connection** has been removed, or replaced by
 another one with the same id.
 
-For code that consumes a connection for a while: call it right before every [`wait_next()`](#eric_sse.entities.AbstractChannel.wait_next) or [`_pop_next()`](#eric_sse.entities.AbstractChannel._pop_next),
-without awaiting anything in between, as they take whatever connection has that id.
+For code that uses a connection for a while: call it right before every [`wait_next()`](#eric_sse.entities.AbstractChannel.wait_next), [`_pop_next()`](#eric_sse.entities.AbstractChannel._pop_next) or
+[`dispatch()`](#eric_sse.entities.AbstractChannel.dispatch), without awaiting anything in between, as they take whatever connection has that id.
 
 * **Parameters:**
   **connection** ([*Connection*](#eric_sse.connection.Connection))
@@ -288,7 +288,7 @@ Builds a channel from a [`to_dict()`](#eric_sse.entities.AbstractChannel.to_dict
 
 <a id="eric_sse.entities.AbstractChannel.adapt"></a>
 
-#### *abstract* adapt(msg)
+#### *abstractmethod* adapt(msg)
 
 Models output of channel streams
 
@@ -299,7 +299,7 @@ Models output of channel streams
 
 <a id="eric_sse.entities.AbstractChannel.adapt_error"></a>
 
-#### *abstract* adapt_error(exception)
+#### *abstractmethod* adapt_error(exception)
 
 Models errors in channel streams, see [`message_stream()`](#eric_sse.entities.AbstractChannel.message_stream).
 
@@ -455,7 +455,7 @@ Creates a connection for an existing listener, and registers it.
 
 #### register_connection(connection)
 
-Register and existing connection. [`add_connection()`](#eric_sse.entities.AbstractChannel.add_connection) and [`register_listener()`](#eric_sse.entities.AbstractChannel.register_listener) call it too,
+Registers an existing connection. [`add_connection()`](#eric_sse.entities.AbstractChannel.add_connection) and [`register_listener()`](#eric_sse.entities.AbstractChannel.register_listener) call it too,
 so subclasses can override it to set up every new connection.
 
 Calls [`on_registered()`](#eric_sse.listener.MessageQueueListener.on_registered) on the connection’s listener.
@@ -517,8 +517,12 @@ cancelled, the message may have been pushed or not.
 Enqueue a message to the connections registered when it starts, without blocking the event loop. A queue error is
 logged, and doesn’t stop delivery to the other ones. Connections can be added or removed meanwhile.
 
-Queues whose class overrides [`push_to_many()`](#eric_sse.queues.Queue.push_to_many) are pushed together at the end, after
-calling [`before_dispatch()`](#eric_sse.entities.AbstractChannel.before_dispatch) for all the connections. The others are pushed one by one.
+[`before_dispatch()`](#eric_sse.entities.AbstractChannel.before_dispatch) is called for all the connections before the first push, so nothing can change between
+the decisions of the hook. If it raises, it is not called for the remaining ones, and the error is raised after
+pushing to the connections already accepted.
+
+Then queues are pushed class by class, with [`push_to_many()`](#eric_sse.queues.Queue.push_to_many): one by one, unless the
+class overrides it. Error handlers are called at the end, after all the pushes.
 
 Messages broadcast one after the other are kept in order, those broadcast at the same time may not. If it is
 cancelled, each connection may have got the message or not.
@@ -596,7 +600,7 @@ Bases: [`ABC`](https://docs.python.org/3/library/abc.html#abc.ABC), [`Generic`](
 
 <a id="eric_sse.connection.ConnectionsFactory.create"></a>
 
-#### *abstract* create(listener=None)
+#### *abstractmethod* create(listener=None)
 
 Creates a connection
 
@@ -647,8 +651,10 @@ many queues in one call.
 
 Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.
 
-A cancelled call **must not change the queue after it has ended**, e.g. push a message later. Threads go on after a
-cancellation, so `asyncio.to_thread` alone is not enough: wait for them with [`finish()`](cancellation.md#eric_sse.cancellation.finish):
+A cancelled call **must not change the queue after it has ended**, e.g. push a message later. Neither an async client
+nor `asyncio.to_thread` is enough by itself: the request may have already been sent, and the server apply it later,
+and threads go on after a cancellation. Check what the client does when it is cancelled, or wait for the call to end
+with [`finish()`](cancellation.md#eric_sse.cancellation.finish):
 
 ```default
 async def push(self, message):
@@ -659,7 +665,7 @@ See `SqliteQueue` in `examples/tutorial_kv_storage.py`.
 
 <a id="eric_sse.queues.Queue.push"></a>
 
-#### *abstract async* push(message)
+#### *abstractmethod async* push(message)
 
 Adds a message. If it is cancelled, the message may have been pushed or not.
 
@@ -670,13 +676,13 @@ Adds a message. If it is cancelled, the message may have been pushed or not.
 
 <a id="eric_sse.queues.Queue.pop"></a>
 
-#### *abstract async* pop(timeout=0)
+#### *abstractmethod async* pop(timeout=0)
 
 Next message from the queue.
 
 If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
-queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
-`asyncio.to_thread` can’t stop a call that is about to take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
 helps with it, see `SqliteQueue` in `examples/tutorial_kv_storage.py`.
 
 * **Parameters:**
@@ -693,7 +699,7 @@ Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesExce
 
 Pushes each message to its queue, for backends that can do it in fewer calls, e.g. in a single round trip.
 
-Queues that don’t override it are pushed one by one, with [`push()`](#eric_sse.queues.Queue.push). If a class does, broadcasts call it once
+Queues that don’t override it are pushed one by one, with [`push()`](#eric_sse.queues.Queue.push). Broadcasts call it once per class,
 with all the queues of that class. Subclasses inherit the override: if one of them redefines [`push()`](#eric_sse.queues.Queue.push), it
 must redefine this method too.
 
@@ -745,8 +751,8 @@ Adds a message. If it is cancelled, the message may have been pushed or not.
 Next message from the queue.
 
 If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
-queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
-`asyncio.to_thread` can’t stop a call that is about to take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
 helps with it, see `SqliteQueue` in `examples/tutorial_kv_storage.py`.
 
 * **Parameters:**

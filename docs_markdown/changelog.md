@@ -21,14 +21,16 @@ Everything that may wait for a backend is async only: if you await it, it may wa
 * BREAKING: ProfiledQueue counts all pops in pop_stats: removed wait_pop_stats. ProfiledListener counts processed messages in process_stats
 * BREAKING: contracts must be mixed with IsolatedAsyncioTestCase. A plain TestCase raises a TypeError, as it would pass without running them
 * BREAKING: AbstractChannel._pop_next() and \_on_listener_error(), for subclasses, are async. \_pop_next() accepts a timeout. Added \_check_registered(), to notice that a connection has been replaced
-* Added cancellation module: finish() runs some work to its end when a task is cancelled, e.g. because a client left. Authors of queues and storages need it to run blocking clients in threads
+* Added cancellation module: finish() runs some work to its end when a task is cancelled, e.g. because a client left. Authors of queues and storages need it to run blocking clients in threads, and with async clients that leave a request running when they are cancelled
 * process_queue() takes at most max_workers messages at a time: it yields results while messages go on arriving, and if the caller stops early the others stay in the queue
 * ChannelRepository runs the operations on the same channel one at a time: a channel deleted while it is being persisted leaves nothing in the storage
 * Connections are written and deleted in batches: storages can override the new KvStorage.upsert_many() and delete_many(), e.g. to use a single round trip. Repositories have persist_many() and delete_many(). The defaults call the single methods
 * ReliableQueue and ProfiledQueue push broadcasts together, if the queues they wrap can
+* A broadcast calls before_dispatch() for all the connections before the first push, whatever their queues. In 3.2.0 only queues with push_to_many() did. Queues are pushed class by class, in the order in which each class first appears, and push error handlers are called after all the pushes
 * FIX: a channel whose persist() was interrupted could leave listeners and queues that delete() didn’t find. The id of a connection is now written first
-* FIX: ReliableQueue no longer loses a message if storing it in flight fails: it is put back. If the queue refuses it, it is kept in flight as expired, and the next pop() delivers it
+* FIX: ReliableQueue no longer loses a message if storing it in flight fails: it is put back. If the queue refuses it, it is kept in flight as expired, and the next pop() delivers it. With visibility_timeout=None nothing expires: find it with in_flight() and call nack()
 * FIX: ReliableQueue.requeue_expired() could put back a message that had just been delivered again
+* FIX: all the responses of an action of SimpleDistributedApplicationListener go to the same connection. If the sender is replaced meanwhile, the rest are not sent, and listener error handlers get an InvalidConnectionException
 * ChannelContract, QueueContract and ChannelRepositoryContract check replaced connections, messages pushed together, channels deleted while they are persisted, and channels with incomplete connections
 * Docs: added Upgrading to 4.0 page, and how to write a queue or a storage, cancellation included. The documentation of previous versions is kept in the docs_archive directory of the repository
 

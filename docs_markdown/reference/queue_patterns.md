@@ -291,8 +291,8 @@ Wrapped queues of the same class are pushed together, with their own [`push_to_m
 Next message from the queue.
 
 If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
-queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
-`asyncio.to_thread` can’t stop a call that is about to take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
 helps with it, see `SqliteQueue` in `examples/tutorial_kv_storage.py`.
 
 * **Parameters:**

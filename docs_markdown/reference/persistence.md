@@ -200,8 +200,10 @@ storage can run code in the application.
 Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.
 
 A cancelled call, e.g. because a client left, may have been done or not, but **it must not change anything after it has
-ended**. Otherwise a late write could undo a newer one, e.g. bring back a deleted channel. Threads go on after a
-cancellation, so `asyncio.to_thread` alone is not enough: wait for them with [`finish()`](cancellation.md#eric_sse.cancellation.finish):
+ended**. Otherwise a late write could undo a newer one, e.g. bring back a deleted channel. Neither an async client nor
+`asyncio.to_thread` is enough by itself: the request may have already been sent, and the server apply it later, and
+threads go on after a cancellation. Check what the client does when it is cancelled, or wait for the call to end with
+[`finish()`](cancellation.md#eric_sse.cancellation.finish):
 
 ```default
 async def delete(self, key: str):
@@ -212,7 +214,7 @@ See `SqliteStorage` in `examples/tutorial_kv_storage.py`.
 
 <a id="eric_sse.repository.KvStorage.fetch_by_prefix"></a>
 
-#### *abstract async* fetch_by_prefix(prefix)
+#### *abstractmethod async* fetch_by_prefix(prefix)
 
 Search by KV prefix. An empty prefix returns all items.
 
@@ -223,7 +225,7 @@ Search by KV prefix. An empty prefix returns all items.
 
 <a id="eric_sse.repository.KvStorage.upsert"></a>
 
-#### *abstract async* upsert(key, value)
+#### *abstractmethod async* upsert(key, value)
 
 Updates or inserts a value given its corresponding key
 
@@ -247,7 +249,7 @@ one call: persisting a channel writes all its connections, listeners and queues 
 
 <a id="eric_sse.repository.KvStorage.fetch_one"></a>
 
-#### *abstract async* fetch_one(key)
+#### *abstractmethod async* fetch_one(key)
 
 Return value correspondant to key
 
@@ -272,7 +274,7 @@ one call: loading a channel reads all its listeners and queues through it.
 
 <a id="eric_sse.repository.KvStorage.delete"></a>
 
-#### *abstract async* delete(key)
+#### *abstractmethod async* delete(key)
 
 Idempotent deletion. Do not throw an error on invalid key
 
@@ -690,7 +692,9 @@ cover other processes, other repository objects, even on the same storage, and d
 [`connections_repository`](#eric_sse.repository.ChannelRepository.connections_repository).
 
 If an operation fails or is cancelled, part of it may have been done: repeat it, or delete the channel. Meanwhile the
-channel is loaded without the connections that are not completely stored.
+channel is loaded without the connections that are not completely stored. There is an exception: if a connection that
+replaced another one with the same id was being persisted, it may be loaded with its new listener and the old queue, so
+repeat [`persist()`](#eric_sse.repository.ChannelRepository.persist) with the channel in memory before loading it.
 
 * **Parameters:**
   * **storage** – Storage for channels configuration.
@@ -749,7 +753,7 @@ Ids of all channels, without loading their connections.
 
 #### *async* load_one(channel_id)
 
-Loads a channel given its it
+Loads a channel given its id
 
 * **Parameters:**
   **channel_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
@@ -911,7 +915,7 @@ Generic in the class of queues it creates, loads and persists.
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.create"></a>
 
-#### *abstract* create()
+#### *abstractmethod* create()
 
 Creates a new queue. It is not persisted.
 
@@ -920,7 +924,7 @@ Creates a new queue. It is not persisted.
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.load"></a>
 
-#### *abstract async* load(connection_id)
+#### *abstractmethod async* load(connection_id)
 
 Loads a queue given the connection id it belongs to.
 
@@ -943,7 +947,7 @@ Calls [`load()`](#eric_sse.interfaces.QueueRepositoryInterface.load) for each on
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.persist"></a>
 
-#### *abstract async* persist(connection_id, queue)
+#### *abstractmethod async* persist(connection_id, queue)
 
 Persists queue and assign to connection.
 
@@ -963,7 +967,7 @@ Calls [`persist()`](#eric_sse.interfaces.QueueRepositoryInterface.persist) for e
 
 <a id="eric_sse.interfaces.QueueRepositoryInterface.delete"></a>
 
-#### *abstract async* delete(connection_id)
+#### *abstractmethod async* delete(connection_id)
 
 Deletes a queue given the connection id it belongs to.
 
@@ -990,7 +994,7 @@ Generic in the class of listeners it creates, loads and persists.
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.create"></a>
 
-#### *abstract* create()
+#### *abstractmethod* create()
 
 Creates a new listener. It is not persisted.
 
@@ -999,7 +1003,7 @@ Creates a new listener. It is not persisted.
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.load"></a>
 
-#### *abstract async* load(connection_id)
+#### *abstractmethod async* load(connection_id)
 
 Loads a listener given the connection id it belongs to.
 
@@ -1022,7 +1026,7 @@ Calls [`load()`](#eric_sse.interfaces.ListenerRepositoryInterface.load) for each
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.persist"></a>
 
-#### *abstract async* persist(connection_id, listener)
+#### *abstractmethod async* persist(connection_id, listener)
 
 Persists listener and assign to connection.
 
@@ -1042,7 +1046,7 @@ Calls [`persist()`](#eric_sse.interfaces.ListenerRepositoryInterface.persist) fo
 
 <a id="eric_sse.interfaces.ListenerRepositoryInterface.delete"></a>
 
-#### *abstract async* delete(connection_id)
+#### *abstractmethod async* delete(connection_id)
 
 Deleted a listener given the connection id it belongs to.
 
@@ -1079,7 +1083,7 @@ Channel repositories inject it as **connections_factory** into the channels they
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.load_ids"></a>
 
-#### *abstract async* load_ids(channel_id)
+#### *abstractmethod async* load_ids(channel_id)
 
 Ids of the connections managed by a given channel, without loading their listeners and queues.
 
@@ -1090,7 +1094,7 @@ Ids of the connections managed by a given channel, without loading their listene
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.load_all"></a>
 
-#### *abstract async* load_all(channel_id)
+#### *abstractmethod async* load_all(channel_id)
 
 Loads all connections managed by a given channel
 
@@ -1101,7 +1105,7 @@ Loads all connections managed by a given channel
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.load_one"></a>
 
-#### *abstract async* load_one(channel_id, connection_id)
+#### *abstractmethod async* load_one(channel_id, connection_id)
 
 Loads a connection given the connection and channel id it belongs to.
 
@@ -1113,7 +1117,7 @@ Loads a connection given the connection and channel id it belongs to.
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.persist"></a>
 
-#### *abstract async* persist(channel_id, connection)
+#### *abstractmethod async* persist(channel_id, connection)
 
 Persists a connection and assign it to a channel.
 
@@ -1135,7 +1139,7 @@ Calls [`persist()`](#eric_sse.interfaces.ConnectionRepositoryInterface.persist) 
 
 <a id="eric_sse.interfaces.ConnectionRepositoryInterface.delete"></a>
 
-#### *abstract async* delete(channel_id, connection_id)
+#### *abstractmethod async* delete(channel_id, connection_id)
 
 Deletes a connection given the connection and channel id it belongs to.
 
@@ -1171,7 +1175,7 @@ Repository to be used to persist connections. It is also the connections factory
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.load_all"></a>
 
-#### *abstract async* load_all()
+#### *abstractmethod async* load_all()
 
 Loads all channels
 
@@ -1189,9 +1193,9 @@ Ids of all channels. Loads the channels: override it if ids can be read alone.
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.load_one"></a>
 
-#### *abstract async* load_one(channel_id)
+#### *abstractmethod async* load_one(channel_id)
 
-Loads a channel given its it
+Loads a channel given its id
 
 * **Parameters:**
   **channel_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
@@ -1200,7 +1204,7 @@ Loads a channel given its it
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.persist"></a>
 
-#### *abstract async* persist(channel)
+#### *abstractmethod async* persist(channel)
 
 Persists a channel
 
@@ -1209,16 +1213,16 @@ Persists a channel
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.delete"></a>
 
-#### *abstract async* delete(channel_id)
+#### *abstractmethod async* delete(channel_id)
 
-Deletes a channel given its it
+Deletes a channel given its id
 
 * **Parameters:**
   **channel_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
 
 <a id="eric_sse.interfaces.ChannelRepositoryInterface.create"></a>
 
-#### *abstract* create(channel_data)
+#### *abstractmethod* create(channel_data)
 
 Creates a new channel and configures it depending on channel_data.
 

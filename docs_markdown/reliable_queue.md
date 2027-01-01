@@ -42,8 +42,13 @@ back in the queue because its visibility timeout expired. In the last case it wi
 If the wrapped queue fails while a message is being put back, `nack` raises its error and the message stays in flight,
 so it can be put back later. A failure right after that can leave it both waiting and in flight, so it is delivered twice.
 
-Calls on the same `ReliableQueue` instance can overlap, in the same event loop. From other threads, use
-`asyncio.run_coroutine_threadsafe`. Instances sharing the same storage, e.g. in different processes, are not coordinated.
+Calls to `ack`, `nack` and `pop` without a timeout can overlap on the same `ReliableQueue` instance, in the same
+event loop. Whether several `pop` can wait at the same time depends on the wrapped queue. The default
+[`InMemoryQueue`](reference/entities.md#eric_sse.queues.InMemoryQueue) supports only one: with two, one may get a message already queued only when its
+timeout ends.
+
+From other threads, use `asyncio.run_coroutine_threadsafe`. Instances sharing the same storage, e.g. in
+different processes, are not coordinated.
 
 **When expired messages come back**
 

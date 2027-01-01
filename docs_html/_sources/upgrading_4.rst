@@ -7,6 +7,10 @@ await it, it may wait for a backend; if it is a plain method, it never does.**
 For most applications, upgrading means adding ``await`` and ``async``. Steps 1, 2 and 7 are for everybody. Skip the others if
 you don't use what they are about. Channels stored with version 3.2 can be loaded: the format hasn't changed.
 
+There is one exception: a stored :class:`~eric_sse.profiling.ProfiledListener` whose listener is now a
+:class:`~eric_sse.prefabs.DataProcessingListener` (step 3). Messages are processed, but each one reports an
+``AttributeError``. Register a new ``ProfiledListener`` and persist the channel again.
+
 .. warning::
 
     **eric-redis-queues and eric-api don't support version 4 yet.** If you use them, stay on version 3 for now:
@@ -163,6 +167,8 @@ All the changes
      - ``await channel.dispatch(...)``
    * - ``channel.deliver_next(id)``
      - ``await channel.wait_next(id, 0)``
+   * - ``broadcast`` calls ``before_dispatch`` for each connection just before its push
+     - It calls it for all of them before the first push
    * - ``def on_message``
      - ``async def on_message``
    * - ``on_message`` used by ``process_queue``
@@ -194,7 +200,7 @@ All the changes
    * - ``ReliableQueue``: ``ack``, ``nack``, ``requeue_expired``, ``in_flight``
      - ``await`` them
    * - ``ReliableQueue.pop`` looks for expired messages every time
-     - At most once per second: call ``requeue_expired()`` to do it at once
+     - At most once per second, or per ``visibility_timeout`` if it's shorter: call ``requeue_expired()`` to do it at once
    * - **Persistence**
      -
    * - Methods of ``KvStorage`` and of all the repositories, except ``create``
