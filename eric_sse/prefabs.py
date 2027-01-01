@@ -148,7 +148,7 @@ class DataProcessingChannel(AbstractChannel[MIn, MOut]):
 
         It ends when it finds the queue empty. At most **max_workers** messages are taken from the queue at a time, so the
         others are still there if the caller stops earlier. Those being processed go on, and their errors reach error
-        handlers.
+        handlers, unless the event loop shuts down meanwhile: then their errors are lost.
 
         Raises a TypeError, leaving messages in the queue, if the listener is not a :class:`DataProcessingListener`.
 

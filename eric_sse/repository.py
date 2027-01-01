@@ -54,8 +54,16 @@ class KvStorage(ABC, Generic[T]):
     Values are Python objects: implementations choose how to serialise them. With ``pickle``, whoever can write to the
     storage can run code in the application.
 
-    Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread, with
-    ``asyncio.to_thread``.
+    Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.
+
+    A cancelled call, e.g. because a client left, may have been done or not, but **it must not change anything after it has
+    ended**. Otherwise a late write could undo a newer one, e.g. bring back a deleted channel. Threads go on after a
+    cancellation, so ``asyncio.to_thread`` alone is not enough: wait for them with :func:`~eric_sse.cancellation.finish`::
+
+        async def delete(self, key: str):
+            await finish(lambda: asyncio.get_running_loop().run_in_executor(None, self.client.delete, key))
+
+    See ``SqliteStorage`` in ``examples/tutorial_kv_storage.py``.
     """
 
     @abstractmethod

@@ -89,6 +89,9 @@ class DeadLetterHandler(QueuingErrorHandler, ListenerErrorHandler):
     If pushing to the dead letter queue fails too, the error is logged and the message is lost:
     the handler never raises, so the original error is the one the channel re-raises or logs.
 
+    A cancellation, e.g. because the client of a stream left, waits for the push to end. If the application shuts down
+    during the push, it starts again: the same dead letter may be in the queue twice.
+
     :param ~eric_sse.queues.Queue queue: The dead letter queue. Defaults to an :class:`~eric_sse.queues.InMemoryQueue`.
     """
 
@@ -101,13 +104,17 @@ class DeadLetterHandler(QueuingErrorHandler, ListenerErrorHandler):
         return self.__queue
 
     async def handle_push_error(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
-        await self._dead_letter(connection_id, msg, exception)
+        await finish(lambda: self._dead_letter(connection_id, msg, exception))
 
     async def handle_on_message_error(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
-        await self._dead_letter(connection_id, msg, exception)
+        await finish(lambda: self._dead_letter(connection_id, msg, exception))
 
     async def _dead_letter(self, connection_id: str, msg: MessageContract, exception: Exception) -> None:
-        """Pushes **msg** to the dead letter queue, wrapped in a :class:`DeadLetter`. Override to change what is stored."""
+        """
+        Pushes **msg** to the dead letter queue, wrapped in a :class:`DeadLetter`. Override to change what is stored.
+
+        It may run twice for the same message, see :func:`~eric_sse.cancellation.finish`.
+        """
         try:
             await self.__queue.push(DeadLetter(connection_id=connection_id, message=msg, error=repr(exception)))
         except Exception as e:

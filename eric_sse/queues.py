@@ -21,8 +21,15 @@ class Queue(ABC, Generic[MIn, MOut]):
     Implementations must provide :meth:`pop` and :meth:`push`. Override :meth:`push_to_many` too if the backend can push to
     many queues in one call.
 
-    Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread, e.g.
-    ``await asyncio.to_thread(self.client.rpush, key, value)``.
+    Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.
+
+    A cancelled call **must not change the queue after it has ended**, e.g. push a message later. Threads go on after a
+    cancellation, so ``asyncio.to_thread`` alone is not enough: wait for them with :func:`~eric_sse.cancellation.finish`::
+
+        async def push(self, message):
+            await finish(lambda: asyncio.get_running_loop().run_in_executor(None, self.client.rpush, self.key, message))
+
+    See ``SqliteQueue`` in ``examples/tutorial_kv_storage.py``.
     """
 
     @abstractmethod

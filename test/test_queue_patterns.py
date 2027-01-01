@@ -160,6 +160,61 @@ class DeadLetterHandlerTestCase(IsolatedAsyncioTestCase):
         self.assertEqual(('test', 'hello'), (redelivered.type, redelivered.payload))
 
 
+class SlowQueue(InMemoryQueue):
+    """Takes a while to push, as a remote backend does."""
+    async def push(self, message):
+        await asyncio.sleep(0.05)
+        await super().push(message)
+
+
+class CancelledWhileDeadLettering(TestCase):
+    """A message that failed has already left its queue, or never entered it: only the dead letter is left of it."""
+
+    async def start_failing_delivery(self, dead_letters: DeadLetterHandler) -> asyncio.Task:
+        channel = build_channels(dead_letters, listener_factory=BrokenListener).create({})
+        connection = subscribe(channel)
+        await channel.dispatch(connection.id, Message(msg_type='test'))
+        delivery = asyncio.create_task(channel.wait_next(connection.id, 0))
+        await asyncio.sleep(0.01)
+        return delivery
+
+    async def start_failing_dispatch(self, dead_letters: DeadLetterHandler) -> asyncio.Task:
+        channel = build_channels(dead_letters, queue_factory=BrokenQueue).create({})
+        dispatch = asyncio.create_task(channel.dispatch(subscribe(channel).id, Message(msg_type='test')))
+        await asyncio.sleep(0.01)
+        return dispatch
+
+    def test_dead_letter_is_kept_when_the_client_leaves(self):
+        async def leave(start) -> str:
+            dead_letters = DeadLetterHandler(SlowQueue())
+            task = await start(dead_letters)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            return (await dead_letters.queue.pop()).type
+
+        for start in (self.start_failing_delivery, self.start_failing_dispatch):
+            with self.subTest(start=start.__name__):
+                self.assertEqual('test', asyncio.run(leave(start)))
+
+    def test_dead_letter_is_kept_when_the_application_shuts_down(self):
+        async def shut_down(start, dead_letters: DeadLetterHandler, client_left: bool):
+            task = await start(dead_letters)
+            if client_left:
+                task.cancel()
+                await asyncio.sleep(0.01)
+            # asyncio.run() cancels what is still running
+
+        for start in (self.start_failing_delivery, self.start_failing_dispatch):
+            for client_left in (False, True):
+                with self.subTest(start=start.__name__, client_left=client_left):
+                    dead_letters = DeadLetterHandler(SlowQueue())
+
+                    asyncio.run(shut_down(start, dead_letters, client_left))
+
+                    self.assertEqual('test', asyncio.run(dead_letters.queue.pop()).type)
+
+
 class PicklingStorage(KvStorage):
     """Keeps values pickled, as an out-of-process storage would."""
     def __init__(self):
