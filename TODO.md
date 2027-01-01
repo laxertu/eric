@@ -20,6 +20,25 @@ Found while making `dispatch`, `broadcast` and `on_message` async (2026-12-31).
 - **On Python 3.10, `SocketClient.send_payload` leaks a connection** if it is cancelled while the server doesn't answer. Not
   fixed.
 
+### Performance
+
+Analysis of 2027-01-01, on Python 3.10. Against 3.2.0, async adds no high overhead in memory: streams are about 15%
+faster, `dispatch` 11% slower (0.81 to 0.90 µs), a broadcast to 1000 connections 7%, and `persist()` and `delete()` of
+300 connections 25% and 20% (0.51 to 0.64 ms, 0.45 to 0.54 ms). Not measured: a real Redis, and other Python versions.
+To do, most important first:
+
+- **`persist()` and `delete()` make 3 calls per connection**: 902 calls and 1 s with 300 connections and 1 ms of
+  latency, also if nothing has changed. Loading the same channel takes 4 calls and 7 ms. Add `upsert_many` and
+  `delete_many` to `KvStorage`, with defaults, as `fetch_many`. Better in 4.0.0, as it extends the storage contract.
+- **`ReliableQueue.pop()` reads all the messages in flight**, to find the expired ones: 2.8 µs with none, 110 with 1000,
+  1006 with 10000. A remote storage also has to send them all every time. Look for them at most once per second or so:
+  an expired message may then be delivered again that much later.
+- **`InMemoryStorage.fetch_by_prefix()` walks all the keys**: persisting a channel of 10 connections takes 31 µs if it
+  is the only one, and 1244 with 1000 channels stored.
+- **Debug messages are built even if nobody reads them**: about 17% of `dispatch` (0.90 to 0.75 µs without them). Pass
+  the values as arguments of `logger.debug`, or check the level first.
+- **A connection takes 1198 bytes in memory**, 738 in 3.2.0. Accepted: 0.5 MB more per 1000 connections.
+
 ## Other bugs
 
 - `SocketServer`: a client that leaves an idle stream is noticed only at the next message (needs a heartbeat).
@@ -55,13 +74,6 @@ Bugs and risks:
   only what was removed from the channel itself, or at least warn in the docs.
 - **A queue subclass that only overrides `push` can be bypassed**: if its parent has its own `push_async` or
   `push_to_many`, those are used instead. Documented, but easy to miss: consider a check in `QueueContract`.
-
-Performance:
-
-- **`persist()` and `delete()` make several calls per connection.** With Redis and 300 connections: 60 and 82 ms, or 1.6
-  and 2.3 s with 1 ms of latency. Add `upsert_many` and `delete_many` to `KvStorage`, with defaults, as `fetch_many`.
-- **`broadcast()` has no async version**: with a remote backend it needs `asyncio.to_thread`. Add one if somebody needs it.
-- A broadcast to a single connection in memory takes 1.08 µs, 0.84 in 3.1.1.
 
 Pending:
 
