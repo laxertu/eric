@@ -175,8 +175,11 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
     Delivery is *at least once*: a message acknowledged after its visibility timeout may already have been put back,
     and is delivered again. Re-queued messages go to the end of the queue.
 
-    A message is never lost between the queue and the in-flight storage: if storing it fails, or :meth:`pop` is cancelled
-    meanwhile, it is put back in the queue.
+    If storing a popped message in flight fails, or :meth:`pop` is cancelled meanwhile, the message is put back in the
+    queue. If the queue refuses it, it is stored in flight as already expired, so the next :meth:`requeue_expired` puts it
+    back. With **visibility_timeout** None nothing does it: the message stays visible in :meth:`in_flight`, and
+    :meth:`nack` puts it back. It is lost only if both the queue and the storage refuse it, which is logged as an error,
+    or if the process crashes after the message has left the queue and before it is in flight.
 
     It wraps another queue, that keeps the messages waiting to be popped, and a :class:`~eric_sse.repository.KvStorage`
     for in-flight messages. With durable ones, unacknowledged messages survive a restart.
@@ -232,10 +235,22 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
         return popped
 
     async def __put_back(self, queued: ReliableMessage) -> None:
+        """It may run twice, see :func:`~eric_sse.cancellation.finish`: at worst the message is delivered again."""
         try:
             await self.__queue.push(queued)
+            return
         except Exception as e:
-            logger.error(f'Message {queued.id} lost, it could be neither stored in flight nor put back: {e!r}')
+            queue_error = e
+        try:
+            # Under the lock: a nack() of the same message may be about to delete its old entry, and would delete this one
+            async with self.__locks.of(queued.id):
+                await self.__in_flight.upsert(queued.id, {'message': queued, 'deadline': 0})  # Already expired
+        except Exception as e:
+            logger.error(
+                f'Message {queued.id} lost, it could be neither put back ({queue_error!r}) nor stored in flight ({e!r})'
+            )
+        else:
+            logger.warning(f'Message {queued.id} could not be put back, it is in flight as expired: {queue_error!r}')
 
     async def __fetch_in_flight(self, message_id: str) -> dict | None:
         try:

@@ -379,6 +379,30 @@ class SlowStorage(InMemoryStorage):
         await super().upsert(key, value)
 
 
+class FailsToStoreOnce(SlowStorage):
+    """As a remote backend unreachable for a moment."""
+    down = True
+
+    async def upsert(self, key: str, value: Any):
+        try:
+            await super().upsert(key, value)
+        finally:
+            self.down = False
+
+
+class SlowToDeleteStorage(InMemoryStorage):
+    """Deletes only once **go_on** is set."""
+    def __init__(self):
+        super().__init__()
+        self.deleting = asyncio.Event()
+        self.go_on = asyncio.Event()
+
+    async def delete(self, key: str):
+        self.deleting.set()
+        await self.go_on.wait()
+        await super().delete(key)
+
+
 class SlowToPutBackQueue(InMemoryQueue):
     async def push(self, message: MessageContract) -> None:
         await asyncio.sleep(0.05)
@@ -498,6 +522,78 @@ class PoppingFailuresTestCase(IsolatedAsyncioTestCase):
         storage.down = False
 
         self.assertEqual('test', (await queue.pop()).type)
+
+    async def refuse_to_put_back(self, queue: ReliableQueue, backend: UnreliableBackendQueue, storage: SlowStorage, cancel: bool):
+        """Pops a message, that can't be stored in flight at first, while the queue doesn't accept messages."""
+        await queue.push(Message(msg_type='test'))
+        backend.down = True
+        popping = await self.pop_until_storing(storage, queue)
+        if cancel:
+            popping.cancel()
+        with self.assertRaises(asyncio.CancelledError if cancel else ConnectionError):
+            await popping
+        backend.down = False
+
+    async def test_a_message_that_the_queue_refuses_to_take_back_is_delivered_by_the_next_pop(self):
+        for storage, cancel in ((FailsToStoreOnce(), False), (SlowStorage(), True)):
+            with self.subTest(cancel=cancel):
+                backend = UnreliableBackendQueue()
+                queue = ReliableQueue(backend, in_flight=storage)
+                await self.refuse_to_put_back(queue, backend, storage, cancel)
+
+                self.assertEqual(('test', 1), ((msg := await queue.pop()).type, msg.deliveries))
+                self.assertTrue(await queue.ack(msg.id))
+                with self.assertRaises(NoMessagesException):
+                    await queue.pop()
+
+    async def test_without_visibility_timeout_a_message_that_the_queue_refuses_to_take_back_can_be_rejected(self):
+        for storage, cancel in ((FailsToStoreOnce(), False), (SlowStorage(), True)):
+            with self.subTest(cancel=cancel):
+                backend = UnreliableBackendQueue()
+                queue = ReliableQueue(backend, in_flight=storage, visibility_timeout=None)
+                await self.refuse_to_put_back(queue, backend, storage, cancel)
+
+                waiting, = await queue.in_flight()
+                self.assertTrue(await queue.nack(waiting.id))
+
+                self.assertEqual(('test', 1), ((msg := await queue.pop()).type, msg.deliveries))
+
+    async def test_a_message_refused_while_it_is_being_rejected_is_not_deleted_with_its_old_delivery(self):
+        storage, backend = SlowToDeleteStorage(), UnreliableBackendQueue()
+        queue = ReliableQueue(backend, in_flight=storage)
+        await queue.push(Message(msg_type='test'))
+        msg = await queue.pop()
+        rejecting = asyncio.create_task(queue.nack(msg.id))
+        await storage.deleting.wait()  # It is in the queue again, and its old delivery is about to be deleted
+        popping = asyncio.create_task(queue.pop())
+        await asyncio.sleep(0.01)
+
+        backend.down = True
+        popping.cancel()
+        await asyncio.sleep(0.01)
+        storage.go_on.set()
+        await rejecting
+        with self.assertRaises(asyncio.CancelledError):
+            await popping
+        backend.down = False
+
+        self.assertEqual((msg.id, 2), ((again := await queue.pop()).id, again.deliveries))
+
+    def test_a_message_that_the_queue_refuses_when_the_application_shuts_down_is_delivered_later(self):
+        storage, backend = SlowStorage(), UnreliableBackendQueue()
+
+        async def shut_down_after_a_client_left():
+            queue = ReliableQueue(backend, in_flight=storage)
+            await queue.push(Message(msg_type='test'))
+            popping = await self.pop_until_storing(storage, queue)
+            backend.down = True
+            popping.cancel()
+            await asyncio.sleep(0.01)  # It is being stored as expired
+
+        asyncio.run(shut_down_after_a_client_left())
+        backend.down = False
+
+        self.assertEqual('test', asyncio.run(ReliableQueue(backend, in_flight=storage).pop()).type)
 
     async def test_a_message_that_can_be_neither_stored_nor_put_back_is_logged(self):
         storage, backend = SlowStorage(), UnreliableBackendQueue()
