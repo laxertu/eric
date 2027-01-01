@@ -22,17 +22,11 @@ Found while making `dispatch`, `broadcast` and `on_message` async (2026-12-31).
 
 ### Performance
 
-Analysis of 2027-01-01, on Python 3.10. Against 3.2.0, async adds no high overhead in memory: streams are about 15%
-faster, `dispatch` 11% slower (0.81 to 0.90 µs), a broadcast to 1000 connections 7%, and `persist()` and `delete()` of
-300 connections 25% and 20% (0.51 to 0.64 ms, 0.45 to 0.54 ms). Not measured: a real Redis, and other Python versions.
-To do, most important first:
+Analysis of 2027-01-01, on Python 3.10. Against 3.2.0, async adds no high overhead in memory: streams take about the same
+(1.08 to 1.10 µs per message), `dispatch` is 11% slower (0.81 to 0.90 µs), a broadcast to 1000 connections 7%, and
+`persist()` and `delete()` of 300 connections are 2 and 3 times faster (0.50 to 0.26 ms, 0.45 to 0.16 ms), as they write
+in batches. Not measured: a real Redis, and other Python versions. To do, most important first:
 
-- **`persist()` and `delete()` make 3 calls per connection**: 902 calls and 1 s with 300 connections and 1 ms of
-  latency, also if nothing has changed. Loading the same channel takes 4 calls and 7 ms. Add `upsert_many` and
-  `delete_many` to `KvStorage`, with defaults, as `fetch_many`. Better in 4.0.0, as it extends the storage contract.
-- **`ReliableQueue.pop()` reads all the messages in flight**, to find the expired ones: 2.8 µs with none, 110 with 1000,
-  1006 with 10000. A remote storage also has to send them all every time. Look for them at most once per second or so:
-  an expired message may then be delivered again that much later.
 - **`InMemoryStorage.fetch_by_prefix()` walks all the keys**: persisting a channel of 10 connections takes 31 µs if it
   is the only one, and 1244 with 1000 channels stored.
 - **Debug messages are built even if nobody reads them**: about 17% of `dispatch` (0.90 to 0.75 µs without them). Pass
