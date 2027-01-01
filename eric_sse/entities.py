@@ -131,6 +131,17 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
             raise StoppedListenerException(connection_id)
         return connection
 
+    def _check_registered(self, connection: Connection) -> None:
+        """
+        Raises an :class:`~eric_sse.exception.InvalidConnectionException` if **connection** has been removed, or replaced by
+        another one with the same id.
+
+        For code that consumes a connection for a while: call it right before every :meth:`wait_next` or :meth:`_pop_next`,
+        without awaiting anything in between, as they take whatever connection has that id.
+        """
+        if self.get_connection(connection.id) is not connection:
+            raise InvalidConnectionException(f"Invalid connection {connection.id}")
+
     async def _pop_next(self, connection_id: str, timeout: float = 0) -> MOut:
         """
         Waits for the next message of given connection, without notifying its listener: the first half of
@@ -258,6 +269,11 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         Waits for messages through :meth:`wait_next`, so an idle stream doesn't consume CPU.
         A stopped listener is noticed at the latest after :attr:`wait_timeout_seconds`.
 
+        The stream belongs to the connection registered when it starts. If that one is removed, or replaced through
+        :meth:`register_connection`, the stream ends with an :class:`~eric_sse.exception.InvalidConnectionException`,
+        noticed as late as a stopped listener. Meanwhile it takes messages only from the queue of its own connection: if
+        the new one uses the same queue, e.g. because it has been loaded from persistence, one of them may be taken.
+
         A message is yielded after the listener's ``on_message`` has finished, and before waiting for the next one. If the
         stream is cancelled meanwhile, the message is lost, see :meth:`wait_next`.
 
@@ -276,6 +292,7 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
             while listener.is_running():
                 try:
                     try:
+                        self._check_registered(connection)
                         message = await self.wait_next(connection_id, self.wait_timeout_seconds)
                     except NoMessagesException:
                         self.on_wait_timeout(connection)
@@ -319,6 +336,10 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
         so subclasses can override it to set up every new connection.
 
         Calls :meth:`~eric_sse.listener.MessageQueueListener.on_registered` on the connection's listener.
+
+        A different connection with the same id is replaced: its streams end as if it had been removed, see
+        :meth:`message_stream`, and the messages in its queue stay there. Hooks are not called. Registering the same object
+        again doesn't affect its streams.
 
         **Warning**: Listener and queue should belong to the same classes created by the connections factory (the connections repository, for channels built by a channel repository) to avoid compatibility issues with persistence layer
         """
@@ -453,7 +474,7 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
 
     async def watch(self) -> AsyncIterable[Any]:
         """
-        Streams channel messages through a new connection, removed when the stream ends::
+        Streams channel messages through a new connection, removed when the stream ends, unless it has been replaced::
 
             async for message in channel.watch():
                 ...
@@ -464,6 +485,7 @@ class AbstractChannel(ABC, Generic[MIn, MOut]):
                 yield message
         finally:
             try:
+                self._check_registered(connection)  # Or it would remove the connection that replaced it
                 self.remove_connection(connection.id)
             except InvalidConnectionException:
                 pass

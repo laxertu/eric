@@ -6,7 +6,8 @@ from concurrent.futures import ProcessPoolExecutor
 from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
-from eric_sse.exception import StoppedListenerException
+from eric_sse.connection import Connection
+from eric_sse.exception import InvalidConnectionException, StoppedListenerException
 from eric_sse.listener import MessageQueueListener
 from eric_sse.message import Message, MessageContract
 from eric_sse.prefabs import DataProcessingChannel, DataProcessingListener
@@ -120,6 +121,62 @@ class DataProcessingChannelTestCase(IsolatedAsyncioTestCase):
 
         self.assertEqual(['test0', 'test1'], sorted(processed))
         self.assertEqual([('pop', connection.id, 'pop failed')], self.queuing_handler.events)
+
+    async def test_when_the_connection_is_replaced_popped_messages_are_yielded_and_no_more_are_taken(self):
+        channel = self.create_channel()
+        replaced = channel.add_connection()
+        for i in range(4):
+            await channel.dispatch(replaced.id, Message(msg_type=f'test{i}'))
+        replaced.listener.start()
+        new_listener = WaitsForPermission()
+        new_listener.allowed.set()
+        new_listener.start()
+        replacement = Connection(new_listener, InMemoryQueue(), replaced.id)
+
+        processed = []
+        with self.assertRaises(InvalidConnectionException):
+            async for event in channel.process_queue(replaced.id):
+                processed.append(event['event'])
+                if len(processed) == 1:
+                    channel.register_connection(replacement)
+                    await channel.dispatch(replaced.id, Message(msg_type='new'))
+
+        self.assertEqual(['test0', 'test1'], sorted(processed))
+        self.assertEqual(['test2', 'test3'], [(await replaced.queue.pop()).type for _ in range(2)])
+        self.assertEqual(['new'], await self.process(channel, replaced.id))
+        self.assertEqual(['new'], new_listener.processed)
+
+    async def test_a_connection_replaced_while_a_message_is_being_popped_delivers_it(self):
+        channel = self.builder.queues(SlowToPopQueue).build().create({'max_workers': 2})
+        replaced = channel.add_connection()
+        await channel.dispatch(replaced.id, Message(msg_type='old'))
+        replaced.listener.start()
+        replacement = Connection(FailingOnTypeListener(), InMemoryQueue(), replaced.id)
+        replacement.listener.start()
+        await replacement.queue.push(Message(msg_type='new'))
+        asyncio.get_running_loop().call_later(0.01, channel.register_connection, replacement)
+
+        processed = []
+        with self.assertRaises(InvalidConnectionException):
+            async for event in channel.process_queue(replaced.id):
+                processed.append(event['event'])
+
+        self.assertEqual(['old'], processed)
+        self.assertEqual('new', (await replacement.queue.pop()).type)
+
+    async def test_processing_goes_on_when_the_same_connection_is_registered_again(self):
+        channel = self.create_channel()
+        connection = channel.add_connection()
+        for _ in range(4):
+            await channel.dispatch(connection.id, Message(msg_type='test'))
+        connection.listener.start()
+
+        received = 0
+        async for _ in channel.process_queue(connection.id):
+            received += 1
+            channel.register_connection(connection)
+
+        self.assertEqual(4, received)
 
     async def test_a_listener_that_can_not_process_is_refused_and_messages_stay_queued(self):
         class HandlesInOnMessage(MessageQueueListener):

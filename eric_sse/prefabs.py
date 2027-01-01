@@ -156,8 +156,13 @@ class DataProcessingChannel(AbstractChannel[MIn, MOut]):
         listener errors are logged and passed to error handlers, and the message is yielded anyway. Queue errors and a
         :class:`~eric_sse.exception.StoppedListenerException`, also when the listener is stopped meanwhile, are re-raised
         after the messages already popped are yielded, so they are not lost.
+
+        It belongs to the connection registered when it starts. If that one is removed or replaced meanwhile, see
+        :meth:`~eric_sse.entities.AbstractChannel.register_connection`, it takes no more messages, and raises an
+        :class:`~eric_sse.exception.InvalidConnectionException` in the same way.
         """
-        process = self.get_connection(connection_id).listener.processor()
+        connection = self.get_connection(connection_id)
+        process = connection.listener.processor()
         loop = asyncio.get_running_loop()
         executor = self.executor_class(max_workers=self.max_workers)
         processing: set[asyncio.Task[MOut]] = set()
@@ -167,6 +172,7 @@ class DataProcessingChannel(AbstractChannel[MIn, MOut]):
             while True:
                 while go_on and len(processing) < self.max_workers:
                     try:
+                        self._check_registered(connection)
                         msg = await self._pop_next(connection_id)
                     except NoMessagesException:
                         go_on = False

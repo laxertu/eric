@@ -1,5 +1,6 @@
 import asyncio
 from abc import abstractmethod
+from typing import Any, AsyncIterable
 from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
@@ -163,6 +164,82 @@ class ChannelContract(AsyncContract):
         received = [event async for event in channel.message_stream(connection.id)]
 
         self.assertEqual(1, len(received))
+
+    @staticmethod
+    async def _collect(stream: AsyncIterable[Any]) -> list[Any]:
+        return [event async for event in stream]
+
+    async def _assert_replaced(
+            self: 'ChannelContract | IsolatedAsyncioTestCase', channel: AbstractChannel, replacement: Connection, rest: list
+    ):
+        """The stream of the old connection ended as if it had been removed, and the message 'new' is still waiting."""
+        self.assertEqual('new', (await replacement.queue.pop()).type)
+        channel.remove_connection(replacement.id)
+        with self.assertRaises(InvalidConnectionException) as removed:
+            channel.get_connection(replacement.id)
+        self.assertEqual([channel.adapt_error(removed.exception)], rest)
+
+    async def test_stream_ends_when_its_connection_is_replaced_and_takes_nothing_from_the_new_one(self: 'ChannelContract | IsolatedAsyncioTestCase'):
+        channel = self._create_channel()
+        channel.wait_timeout_seconds = 0.05
+        replaced = channel.add_connection()
+        for msg_type in ('first', 'second'):
+            await channel.dispatch(replaced.id, Message(msg_type=msg_type))
+        stream = channel.message_stream(replaced.id)
+        self.assertEqual(channel.adapt(Message(msg_type='first')), await anext(stream))
+
+        replacement = Connection(MessageQueueListener(), InMemoryQueue(), replaced.id)
+        replacement.listener.start()
+        channel.register_connection(replacement)
+        await channel.dispatch(replaced.id, Message(msg_type='new'))
+        rest = await asyncio.wait_for(self._collect(stream), timeout=2)
+
+        await self._assert_replaced(channel, replacement, rest)
+        self.assertEqual('second', (await replaced.queue.pop()).type)
+
+    async def test_stream_waiting_for_messages_ends_when_its_connection_is_replaced(self: 'ChannelContract | IsolatedAsyncioTestCase'):
+        channel = self._create_channel()
+        channel.wait_timeout_seconds = 0.05
+        replaced = channel.add_connection()
+        consuming = asyncio.create_task(self._collect(channel.message_stream(replaced.id)))
+        await asyncio.sleep(0.01)
+
+        replacement = Connection(MessageQueueListener(), InMemoryQueue(), replaced.id)
+        replacement.listener.start()
+        channel.register_connection(replacement)
+        await channel.dispatch(replaced.id, Message(msg_type='new'))
+
+        await self._assert_replaced(channel, replacement, await asyncio.wait_for(consuming, timeout=2))
+
+    async def test_stream_goes_on_when_its_own_connection_is_registered_again(self: 'ChannelContract | IsolatedAsyncioTestCase'):
+        channel = self._create_channel()
+        connection = channel.add_connection()
+        messages = [Message(msg_type='first'), Message(msg_type='second')]
+        for message in messages:
+            await channel.dispatch(connection.id, message)
+        stream = channel.message_stream(connection.id)
+
+        received = [await anext(stream)]
+        channel.register_connection(connection)
+        received.append(await anext(stream))
+        await stream.aclose()
+
+        self.assertEqual([channel.adapt(message) for message in messages], received)
+
+    async def test_watching_leaves_alone_the_connection_that_replaced_its_own(self: 'ChannelContract | IsolatedAsyncioTestCase'):
+        channel = self._create_channel()
+        channel.wait_timeout_seconds = 0.05
+        replacements = []
+
+        def replace():
+            watching, = channel.get_connections()
+            replacements.append(Connection(MessageQueueListener(), InMemoryQueue(), watching.id))
+            channel.register_connection(replacements[0])
+
+        asyncio.get_running_loop().call_later(0.01, replace)
+
+        self.assertEqual(1, len(await asyncio.wait_for(self._collect(channel.watch()), timeout=2)))
+        self.assertEqual(replacements, list(channel.get_connections()))
 
     async def test_watching_receives_broadcasts_and_leaves_no_connection_behind(self: 'ChannelContract | IsolatedAsyncioTestCase'):
         channel = self._create_channel()
