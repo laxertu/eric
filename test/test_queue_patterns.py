@@ -426,6 +426,21 @@ class PausedScanStorage(InMemoryStorage):
         return found
 
 
+class SearchableStorage(InMemoryStorage):
+    """Counts searches, that take a while. They fail while **down** is set."""
+    def __init__(self):
+        super().__init__()
+        self.searches = 0
+        self.down = False
+
+    async def fetch_by_prefix(self, prefix: str) -> list[Any]:
+        self.searches += 1
+        await asyncio.sleep(0.001)
+        if self.down:
+            raise ConnectionError('backend down')
+        return await super().fetch_by_prefix(prefix)
+
+
 class ExpiredMessagesTestCase(IsolatedAsyncioTestCase):
 
     async def test_a_message_delivered_again_during_the_search_of_expired_ones_is_left_to_its_new_consumer(self):
@@ -444,6 +459,98 @@ class ExpiredMessagesTestCase(IsolatedAsyncioTestCase):
         self.assertEqual(0, await requeuing)
         self.assertEqual(2, redelivered.deliveries)
         self.assertTrue(await queue.ack(redelivered.id))
+
+
+class SearchingExpiredMessagesTestCase(IsolatedAsyncioTestCase):
+    """Searching expired messages reads all those in flight, so pop() doesn't do it every time."""
+
+    def setUp(self):
+        self.waiting = InMemoryQueue()
+        self.in_flight = SearchableStorage()
+
+    def create_queue(self, visibility_timeout: float) -> ReliableQueue:
+        """Each one is as a process of an application: they share messages."""
+        return ReliableQueue(self.waiting, visibility_timeout=visibility_timeout, in_flight=self.in_flight)
+
+    async def leave_an_expired_message(self) -> str:
+        """Somebody else pops it, and never acknowledges it."""
+        queue = self.create_queue(visibility_timeout=0.01)
+        await queue.push(Message(msg_type='test'))
+        msg = await queue.pop()
+        await asyncio.sleep(0.02)
+        self.in_flight.searches = 0
+        return msg.id
+
+    async def test_consecutive_pops_search_once(self):
+        queue = self.create_queue(visibility_timeout=30)
+        for _ in range(20):
+            await queue.push(Message(msg_type='test'))
+
+        for _ in range(20):
+            await queue.pop()
+
+        self.assertEqual(1, self.in_flight.searches)
+
+    async def test_concurrent_pops_search_once(self):
+        queue = self.create_queue(visibility_timeout=30)
+        for _ in range(5):
+            await queue.push(Message(msg_type='test'))
+
+        await asyncio.gather(*[queue.pop() for _ in range(5)])
+
+        self.assertEqual(1, self.in_flight.searches)
+
+    async def test_an_expired_message_waits_about_a_second_at_most_even_if_the_timeout_is_longer(self):
+        queue = self.create_queue(visibility_timeout=30)
+        with self.assertRaises(NoMessagesException):
+            await queue.pop()
+        message_id = await self.leave_an_expired_message()
+
+        await asyncio.sleep(1)
+
+        self.assertEqual(message_id, (await queue.pop()).id)
+
+    async def test_an_application_can_search_at_any_time(self):
+        queue = self.create_queue(visibility_timeout=30)
+        with self.assertRaises(NoMessagesException):
+            await queue.pop()
+        message_id = await self.leave_an_expired_message()
+
+        self.assertEqual(1, await queue.requeue_expired())
+
+        self.assertEqual(message_id, (await queue.pop()).id)
+
+    async def test_expired_messages_are_delivered_at_once_after_a_restart(self):
+        self.waiting = PicklableQueue()
+        queue = self.create_queue(visibility_timeout=30)
+        with self.assertRaises(NoMessagesException):
+            await queue.pop()
+        message_id = await self.leave_an_expired_message()
+
+        restarted = pickle.loads(pickle.dumps(queue))
+
+        self.assertEqual(message_id, (await restarted.pop()).id)
+
+    async def test_a_search_that_fails_is_repeated_by_the_next_pop(self):
+        message_id = await self.leave_an_expired_message()
+        queue = self.create_queue(visibility_timeout=30)
+        self.in_flight.down = True
+        with self.assertRaises(ConnectionError):
+            await queue.pop()
+        self.in_flight.down = False
+
+        self.assertEqual(message_id, (await queue.pop()).id)
+
+    async def test_a_search_that_is_cancelled_is_repeated_by_the_next_pop(self):
+        message_id = await self.leave_an_expired_message()
+        queue = self.create_queue(visibility_timeout=30)
+        popping = asyncio.create_task(queue.pop())
+        await asyncio.sleep(0)
+        popping.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await popping
+
+        self.assertEqual(message_id, (await queue.pop()).id)
 
 
 class PoppingFailuresTestCase(IsolatedAsyncioTestCase):

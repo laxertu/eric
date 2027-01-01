@@ -2,6 +2,7 @@
 Messaging patterns built on queues and :mod:`~eric_sse.handlers`.
 """
 import asyncio
+import math
 import time
 import traceback
 from typing import Sequence
@@ -15,6 +16,9 @@ from eric_sse.exception import ItemNotFound
 from eric_sse.repository import KvStorage, InMemoryStorage, _KeyedLocks
 
 logger = eric_sse.get_logger()
+
+# ReliableQueue.pop() doesn't look for expired messages more often than this: it reads all those in flight
+_EXPIRED_SEARCH_SECONDS = 1.0
 
 
 class DeadLetter(MessageContract):
@@ -170,15 +174,20 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
     * :meth:`ack` removes it for good, once it has been handled, e.g. when the client confirms it got it;
     * :meth:`nack` puts it back in the queue at once;
     * messages not acknowledged within **visibility_timeout** seconds are put back in the queue by :meth:`requeue_expired`,
-      that :meth:`pop` calls before popping.
+      that :meth:`pop` calls before popping, but not every time.
+
+    Searching expired messages reads all those in flight, so :meth:`pop` does it at most once per second, or per
+    **visibility_timeout** if it is shorter. An expired message may then be put back up to that much later, plus the time
+    that a :meth:`pop` already waiting takes to end, e.g. the **wait_timeout_seconds** of a stream. The first :meth:`pop` of
+    each queue object always searches, e.g. after a restart. Call :meth:`requeue_expired` to do it at once.
 
     Delivery is *at least once*: a message acknowledged after its visibility timeout may already have been put back,
     and is delivered again. Re-queued messages go to the end of the queue.
 
     If storing a popped message in flight fails, or :meth:`pop` is cancelled meanwhile, the message is put back in the
-    queue. If the queue refuses it, it is stored in flight as already expired, so the next :meth:`requeue_expired` puts it
-    back. With **visibility_timeout** None nothing does it: the message stays visible in :meth:`in_flight`, and
-    :meth:`nack` puts it back. It is lost only if both the queue and the storage refuse it, which is logged as an error,
+    queue. If the queue refuses it, it is stored in flight as already expired, and the next :meth:`pop` puts it back. With
+    **visibility_timeout** None nothing does it: the message stays visible in :meth:`in_flight`, and :meth:`nack` puts it
+    back. It is lost only if both the queue and the storage refuse it, which is logged as an error,
     or if the process crashes after the message has left the queue and before it is in flight.
 
     It wraps another queue, that keeps the messages waiting to be popped, and a :class:`~eric_sse.repository.KvStorage`
@@ -200,15 +209,18 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
         self.__visibility_timeout = visibility_timeout
         self.__in_flight = in_flight if in_flight is not None else InMemoryStorage()
         self.__locks = _KeyedLocks()  # By message id
+        self.__next_search = -math.inf  # Monotonic time from which pop() searches expired messages again
 
     def __getstate__(self) -> dict:
         state = self.__dict__.copy()
         del state['_ReliableQueue__locks']
+        del state['_ReliableQueue__next_search']  # Monotonic times mean nothing in another process
         return state
 
     def __setstate__(self, state: dict) -> None:
         self.__dict__.update(state)
         self.__locks = _KeyedLocks()  # By message id
+        self.__next_search = -math.inf
 
     async def push(self, message: MessageContract) -> None:
         """Pushes **message**, wrapped in a :class:`ReliableMessage` with a new id."""
@@ -222,7 +234,7 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
         ])
 
     async def pop(self, timeout: float = 0) -> ReliableMessage:
-        await self.requeue_expired()
+        await self.__requeue_expired_if_due()
         queued = await self.__queue.pop(timeout)
         popped = ReliableMessage(queued.id, queued.message, queued.deliveries + 1)
         deadline = None if self.__visibility_timeout is None else time.time() + self.__visibility_timeout
@@ -233,6 +245,17 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
             await finish(lambda: self.__put_back(queued))
             raise
         return popped
+
+    async def __requeue_expired_if_due(self) -> None:
+        if self.__visibility_timeout is None or time.monotonic() < self.__next_search:
+            return
+        # Set before searching, so that concurrent pops don't search too, and a __put_back() meanwhile can reset it
+        self.__next_search = time.monotonic() + min(_EXPIRED_SEARCH_SECONDS, self.__visibility_timeout)
+        try:
+            await self.requeue_expired()
+        except (Exception, asyncio.CancelledError):
+            self.__next_search = -math.inf
+            raise
 
     async def __put_back(self, queued: ReliableMessage) -> None:
         """It may run twice, see :func:`~eric_sse.cancellation.finish`: at worst the message is delivered again."""
@@ -250,6 +273,7 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
                 f'Message {queued.id} lost, it could be neither put back ({queue_error!r}) nor stored in flight ({e!r})'
             )
         else:
+            self.__next_search = -math.inf  # The next pop() finds it
             logger.warning(f'Message {queued.id} could not be put back, it is in flight as expired: {queue_error!r}')
 
     async def __fetch_in_flight(self, message_id: str) -> dict | None:
