@@ -8,14 +8,16 @@ from eric_sse.listener import MessageQueueListener
 from eric_sse.message import Message
 from eric_sse.prefabs import SSEChannel
 from eric_sse.queues import InMemoryQueue
-from eric_sse.repository import InMemoryStorage, KvListenerRepository, KvQueueRepository, PrefixedStorage
+from eric_sse.repository import ChannelRepository, ConnectionRepository, InMemoryStorage, KvListenerRepository, \
+    KvQueueRepository, PrefixedStorage
 
 
 class BatchStorage(InMemoryStorage):
-    """As a storage whose backend reads many keys in one call: counts the calls."""
+    """As a storage whose backend reads and writes many keys in one call: counts the calls, and those without keys."""
     def __init__(self):
         super().__init__()
         self.calls = 0
+        self.empty_writes = 0
 
     async def fetch_one(self, key):
         self.calls += 1
@@ -28,6 +30,26 @@ class BatchStorage(InMemoryStorage):
     async def fetch_many(self, keys):
         self.calls += 1
         return {key: self.items[key] for key in keys if key in self.items}
+
+    async def upsert(self, key, value):
+        self.calls += 1
+        await super().upsert(key, value)
+
+    async def upsert_many(self, items):
+        self.calls += 1
+        self.empty_writes += not items
+        self.items.update(items)
+
+    async def delete(self, key):
+        self.calls += 1
+        await super().delete(key)
+
+    async def delete_many(self, keys):
+        self.calls += 1
+        keys = list(keys)
+        self.empty_writes += not keys
+        for key in keys:
+            self.items.pop(key, None)
 
 
 class BatchQueue(InMemoryQueue):
@@ -115,6 +137,126 @@ class LoadingAChannel(IsolatedAsyncioTestCase):
         self.assertEqual({'a': 'value changed'}, await Storage(storage, 'p:').fetch_many(['a']))
         self.assertEqual({'a': 'value changed'}, await Listeners(storage).load_many(['a']))
         self.assertEqual({'a': 'value changed'}, await Queues(storage).load_many(['a']))
+
+
+class WritingAChannel(IsolatedAsyncioTestCase):
+
+    async def calls_to_write(self, connections: int) -> list[int]:
+        """Storage calls to persist a channel, persist it unchanged, persist it without its connections, and delete it."""
+        storage = BatchStorage()
+        repository = ChannelRepositoryBuilder(SSEChannel, storage).build()
+        channel, emptied = repository.create({}), repository.create({})
+        removed = [emptied.add_connection() for _ in range(connections)]
+        for _ in range(connections):
+            channel.add_connection()
+        await repository.persist(emptied)
+        for connection in removed:
+            emptied.remove_connection(connection.id)
+
+        calls = []
+        for write in (
+                lambda: repository.persist(channel),
+                lambda: repository.persist(channel),
+                lambda: repository.persist(emptied),
+                lambda: repository.delete(channel.id),
+        ):
+            storage.calls = 0
+            await write()
+            calls.append(storage.calls)
+
+        self.assertEqual([emptied.id], await repository.load_ids())
+        self.assertEqual(1, len(storage.items))
+        return calls
+
+    async def test_storage_calls_do_not_grow_with_the_number_of_connections(self):
+        self.assertEqual(await self.calls_to_write(connections=1), await self.calls_to_write(connections=50))
+
+    async def test_the_storage_is_not_called_to_write_nothing(self):
+        storage = BatchStorage()
+        repository = ChannelRepositoryBuilder(SSEChannel, storage).build()
+        channel = repository.create({})
+
+        await repository.persist(channel)
+        await repository.delete(channel.id)
+
+        self.assertEqual(0, storage.empty_writes)
+
+    async def test_storages_write_many_values_and_ignore_missing_keys_when_deleting(self):
+        storage = InMemoryStorage({'a': 0})
+        prefixed = PrefixedStorage(storage, 'p:')
+
+        await prefixed.upsert_many({'a': 1, 'b': 2, 'c': 3})
+        self.assertEqual({'a': 0, 'p:a': 1, 'p:b': 2, 'p:c': 3}, storage.items)
+
+        await prefixed.delete_many(['a', 'missing', 'b'])
+        self.assertEqual({'a': 0, 'p:c': 3}, storage.items)
+
+        await prefixed.upsert_many({})
+        await prefixed.delete_many([])
+        self.assertEqual({'a': 0, 'p:c': 3}, storage.items)
+
+    async def test_subclasses_that_only_change_how_one_item_is_written_are_respected(self):
+        # E.g. to encrypt values, or to clean up something else when an item is deleted
+        deleted = []
+
+        class InMemory(InMemoryStorage):
+            async def upsert(self, key, value):
+                await super().upsert(key, f'{value} changed')
+
+            async def delete(self, key):
+                deleted.append(key)
+                await super().delete(key)
+
+        class Prefixed(PrefixedStorage):
+            async def upsert(self, key, value):
+                await super().upsert(key, f'{value} changed')
+
+            async def delete(self, key):
+                deleted.append(key)
+                await super().delete(key)
+
+        for create in (InMemory, lambda: Prefixed(InMemoryStorage(), 'p:')):
+            deleted.clear()
+            storage = create()
+
+            await storage.upsert_many({'a': 'value'})
+            self.assertEqual('value changed', await storage.fetch_one('a'))
+
+            await storage.delete_many(['a'])
+            self.assertEqual(['a'], deleted)
+            self.assertEqual([], await storage.fetch_by_prefix(''))
+
+    async def test_repositories_that_only_change_how_one_item_is_written_are_respected(self):
+        written = []
+
+        def recording(repository_class):
+            class Repository(repository_class):
+                async def persist(self, *args, **kwargs):
+                    written.append(('persist', repository_class))
+                    await super().persist(*args, **kwargs)
+
+                async def delete(self, *args, **kwargs):
+                    written.append(('delete', repository_class))
+                    await super().delete(*args, **kwargs)
+            return Repository
+
+        storage = InMemoryStorage()
+        connections = recording(ConnectionRepository)(
+            PrefixedStorage(storage, 'connection:'),
+            recording(KvListenerRepository)(PrefixedStorage(storage, 'listener:')),
+            recording(KvQueueRepository)(PrefixedStorage(storage, 'queue:'))
+        )
+        repository = ChannelRepository(PrefixedStorage(storage, 'channel:'), connections, SSEChannel)
+        channel = repository.create({})
+        for _ in range(2):
+            channel.add_connection()
+
+        await repository.persist(channel)
+        await repository.delete(channel.id)
+
+        classes = (ConnectionRepository, KvListenerRepository, KvQueueRepository)
+        self.assertCountEqual([(step, c) for step in ('persist', 'delete') for c in classes for _ in range(2)], written)
+        self.assertEqual({}, storage.items)
 
 
 class Broadcasting(IsolatedAsyncioTestCase):

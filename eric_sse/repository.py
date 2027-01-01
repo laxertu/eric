@@ -1,5 +1,5 @@
 import asyncio
-from typing import AsyncIterator, Iterable, Generic, TypeVar, Callable
+from typing import AsyncIterator, Iterable, Generic, Mapping, TypeVar, Callable
 from abc import ABC, abstractmethod
 from contextlib import asynccontextmanager
 from urllib.parse import quote
@@ -78,6 +78,18 @@ class KvStorage(ABC, Generic[T]):
         """Updates or inserts a value given its corresponding key"""
         pass
 
+    async def upsert_many(self, items: Mapping[str, T]):
+        """
+        Updates or inserts values, given by key. Without items it does nothing.
+
+        It doesn't need to be atomic: if it fails or is cancelled, some values may have been written.
+
+        The default implementation calls :meth:`upsert` for each item. Override it if the backend can write many values in
+        one call: persisting a channel writes all its connections, listeners and queues through it.
+        """
+        for key, value in items.items():
+            await self.upsert(key, value)
+
     @abstractmethod
     async def fetch_one(self, key: str) -> T:
         """Return value correspondant to key"""
@@ -97,6 +109,18 @@ class KvStorage(ABC, Generic[T]):
         """Idempotent deletion. Do not throw an error on invalid key"""
         pass
 
+    async def delete_many(self, keys: Iterable[str]):
+        """
+        Deletes the given keys, ignoring missing ones. Without keys it does nothing.
+
+        It doesn't need to be atomic: if it fails or is cancelled, some keys may have been deleted.
+
+        The default implementation calls :meth:`delete` for each key. Override it if the backend can delete many keys in
+        one call: deleting a channel deletes all its connections, listeners and queues through it.
+        """
+        for key in keys:
+            await self.delete(key)
+
 
 class InMemoryStorage(KvStorage[T]):
     """In memory implementation"""
@@ -109,6 +133,11 @@ class InMemoryStorage(KvStorage[T]):
     async def upsert(self, key: str, value: T):
         self.items[key] = value
 
+    async def upsert_many(self, items: Mapping[str, T]):
+        if type(self).upsert is not InMemoryStorage.upsert:
+            return await super().upsert_many(items)  # A subclass changes how values are written
+        self.items.update(items)
+
     async def fetch_one(self, key: str) -> T:
         try:
             return self.items[key]
@@ -119,6 +148,13 @@ class InMemoryStorage(KvStorage[T]):
         if key not in self.items:
             return
         del self.items[key]
+
+    async def delete_many(self, keys: Iterable[str]):
+        if type(self).delete is not InMemoryStorage.delete:
+            return await super().delete_many(keys)  # A subclass changes how values are deleted
+        for key in keys:
+            self.items.pop(key, None)
+
 
 class PrefixedStorage(KvStorage[T]):
     """
@@ -137,6 +173,11 @@ class PrefixedStorage(KvStorage[T]):
     async def upsert(self, key: str, value: T):
         await self.__storage.upsert(f'{self.__prefix}{key}', value)
 
+    async def upsert_many(self, items: Mapping[str, T]):
+        if type(self).upsert is not PrefixedStorage.upsert:
+            return await super().upsert_many(items)  # A subclass changes how values are written
+        await self.__storage.upsert_many({f'{self.__prefix}{key}': value for key, value in items.items()})
+
     async def fetch_one(self, key: str) -> T:
         return await self.__storage.fetch_one(f'{self.__prefix}{key}')
 
@@ -148,6 +189,11 @@ class PrefixedStorage(KvStorage[T]):
 
     async def delete(self, key: str):
         await self.__storage.delete(f'{self.__prefix}{key}')
+
+    async def delete_many(self, keys: Iterable[str]):
+        if type(self).delete is not PrefixedStorage.delete:
+            return await super().delete_many(keys)  # A subclass changes how values are deleted
+        await self.__storage.delete_many([f'{self.__prefix}{key}' for key in keys])
 
 
 class KvListenerRepository(ListenerRepositoryInterface[L]):
@@ -178,8 +224,18 @@ class KvListenerRepository(ListenerRepositoryInterface[L]):
     async def persist(self, connection_id: str, listener: L):
         await self.__storage.upsert(connection_id, listener)
 
+    async def persist_many(self, listeners: Mapping[str, L]):
+        if type(self).persist is not KvListenerRepository.persist:
+            return await super().persist_many(listeners)  # A subclass changes how they are persisted
+        await self.__storage.upsert_many(listeners)
+
     async def delete(self, connection_id: str):
         await self.__storage.delete(connection_id)
+
+    async def delete_many(self, connection_ids: Iterable[str]):
+        if type(self).delete is not KvListenerRepository.delete:
+            return await super().delete_many(connection_ids)  # A subclass changes how they are deleted
+        await self.__storage.delete_many(connection_ids)
 
 
 class KvQueueRepository(QueueRepositoryInterface[Q]):
@@ -215,8 +271,18 @@ class KvQueueRepository(QueueRepositoryInterface[Q]):
     async def persist(self, connection_id: str, queue: Q):
         await self.__storage.upsert(connection_id, queue)
 
+    async def persist_many(self, queues: Mapping[str, Q]):
+        if type(self).persist is not KvQueueRepository.persist:
+            return await super().persist_many(queues)  # A subclass changes how they are persisted
+        await self.__storage.upsert_many(queues)
+
     async def delete(self, connection_id: str):
         await self.__storage.delete(connection_id)
+
+    async def delete_many(self, connection_ids: Iterable[str]):
+        if type(self).delete is not KvQueueRepository.delete:
+            return await super().delete_many(connection_ids)  # A subclass changes how they are deleted
+        await self.__storage.delete_many(connection_ids)
 
 
 class ChannelRepository(ChannelRepositoryInterface[C]):
@@ -328,17 +394,16 @@ class ChannelRepository(ChannelRepositoryInterface[C]):
             await self.__storage.upsert(stored.id, stored.to_dict())
 
             persisted_connections_ids = await self.__connections_repository.load_ids(channel_id=stored.id)
-            for connection in connections:
-                await self.__connections_repository.persist(channel_id=stored.id, connection=connection)
+            await self.__connections_repository.persist_many(channel_id=stored.id, connections=connections)
 
-            for connection_id in set(persisted_connections_ids) - {connection.id for connection in connections}:
-                await self.__connections_repository.delete(channel_id=stored.id, connection_id=connection_id)
+            removed_ids = set(persisted_connections_ids) - {connection.id for connection in connections}
+            await self.__connections_repository.delete_many(channel_id=stored.id, connection_ids=removed_ids)
 
     async def delete(self, channel_id: str):
         """Deletes channel configuration and its connections. Idempotent."""
         async with self.__writing(channel_id):
-            for connection_id in await self.__connections_repository.load_ids(channel_id=channel_id):
-                await self.__connections_repository.delete(channel_id=channel_id, connection_id=connection_id)
+            connection_ids = await self.__connections_repository.load_ids(channel_id=channel_id)
+            await self.__connections_repository.delete_many(channel_id=channel_id, connection_ids=connection_ids)
             await self.__storage.delete(channel_id)
 
 
@@ -410,8 +475,32 @@ class ConnectionRepository(ConnectionRepositoryInterface):
         await self.__listeners_repository.persist(connection_id=connection.id, listener=connection.listener)
         await self.__queues_repository.persist(connection_id=connection.id, queue=connection.queue)
 
+    async def persist_many(self, channel_id: str, connections: Iterable[Connection]):
+        if type(self).persist is not ConnectionRepository.persist:
+            return await super().persist_many(channel_id, connections)  # A subclass changes how they are persisted
+        connections = list(connections)
+        if not connections:
+            return
+        prefix = self._channel_prefix(channel_id)
+        # All the ids first, for the same reason as in persist
+        await self.__storage.upsert_many({f'{prefix}{connection.id}': {'id': connection.id} for connection in connections})
+        await self.__listeners_repository.persist_many({connection.id: connection.listener for connection in connections})
+        await self.__queues_repository.persist_many({connection.id: connection.queue for connection in connections})
+
     async def delete(self, channel_id: str, connection_id: str):
         await self.__listeners_repository.delete(connection_id=connection_id)
         await self.__queues_repository.delete(connection_id=connection_id)
         await self.__storage.delete(key=f'{self._channel_prefix(channel_id)}{connection_id}')
+
+    async def delete_many(self, channel_id: str, connection_ids: Iterable[str]):
+        if type(self).delete is not ConnectionRepository.delete:
+            return await super().delete_many(channel_id, connection_ids)  # A subclass changes how they are deleted
+        connection_ids = list(connection_ids)
+        if not connection_ids:
+            return
+        prefix = self._channel_prefix(channel_id)
+        # All the ids last, for the same reason as in persist
+        await self.__listeners_repository.delete_many(connection_ids)
+        await self.__queues_repository.delete_many(connection_ids)
+        await self.__storage.delete_many([f'{prefix}{connection_id}' for connection_id in connection_ids])
 

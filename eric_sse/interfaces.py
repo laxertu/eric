@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Awaitable, Callable, Generic, Iterable, TypeVar
+from typing import Awaitable, Callable, Generic, Iterable, Mapping, TypeVar
 
 from eric_sse.entities import AbstractChannel
 from eric_sse.connection import Connection, ConnectionsFactory, L, Q
@@ -45,10 +45,26 @@ class QueueRepositoryInterface(ABC, Generic[Q]):
         """Persists queue and assign to connection."""
         pass
 
+    async def persist_many(self, queues: Mapping[str, Q]):
+        """
+        Persists queues, given by the id of the connection they belong to. If it fails, some may have been persisted.
+        Calls :meth:`persist` for each one: override it if they can be written together.
+        """
+        for connection_id, queue in queues.items():
+            await self.persist(connection_id, queue)
+
     @abstractmethod
     async def delete(self, connection_id: str):
         """Deletes a queue given the connection id it belongs to."""
         pass
+
+    async def delete_many(self, connection_ids: Iterable[str]):
+        """
+        Deletes the queues of the given connections. If it fails, some may have been deleted.
+        Calls :meth:`delete` for each one: override it if they can be deleted together.
+        """
+        for connection_id in connection_ids:
+            await self.delete(connection_id)
 
 
 class ListenerRepositoryInterface(ABC, Generic[L]):
@@ -75,10 +91,26 @@ class ListenerRepositoryInterface(ABC, Generic[L]):
         """Persists listener and assign to connection."""
         pass
 
+    async def persist_many(self, listeners: Mapping[str, L]):
+        """
+        Persists listeners, given by the id of the connection they belong to. If it fails, some may have been persisted.
+        Calls :meth:`persist` for each one: override it if they can be written together.
+        """
+        for connection_id, listener in listeners.items():
+            await self.persist(connection_id, listener)
+
     @abstractmethod
     async def delete(self, connection_id: str):
         """Deleted a listener given the connection id it belongs to."""
         pass
+
+    async def delete_many(self, connection_ids: Iterable[str]):
+        """
+        Deletes the listeners of the given connections. If it fails, some may have been deleted.
+        Calls :meth:`delete` for each one: override it if they can be deleted together.
+        """
+        for connection_id in connection_ids:
+            await self.delete(connection_id)
 
 
 class ConnectionRepositoryInterface(ConnectionsFactory, ABC):
@@ -117,11 +149,28 @@ class ConnectionRepositoryInterface(ConnectionsFactory, ABC):
         """Persists a connection and assign it to a channel."""
         pass
 
+    async def persist_many(self, channel_id: str, connections: Iterable[Connection]):
+        """
+        Persists connections and assigns them to a channel. If it fails or is cancelled, part of it may have been done:
+        what is stored must still be found by :meth:`load_ids`, or it could never be deleted.
+        Calls :meth:`persist` for each one: override it if they can be written together.
+        """
+        for connection in connections:
+            await self.persist(channel_id, connection)
+
     @abstractmethod
     async def delete(self, channel_id: str, connection_id: str):
         """Deletes a connection given the connection and channel id it belongs to."""
         pass
 
+    async def delete_many(self, channel_id: str, connection_ids: Iterable[str]):
+        """
+        Deletes connections of a channel. If it fails or is cancelled, part of it may have been done: :meth:`load_ids`
+        must still find the connections that are not completely deleted.
+        Calls :meth:`delete` for each one: override it if they can be deleted together.
+        """
+        for connection_id in connection_ids:
+            await self.delete(channel_id, connection_id)
 
 
 class ChannelRepositoryInterface(ABC, Generic[C]):

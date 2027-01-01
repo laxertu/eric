@@ -195,6 +195,22 @@ class ChannelRepositoryContract(AsyncContract):
 
         self.assertEqual([kept.id], [connection.id for connection in (await sut.load_one(channel.id)).get_connections()])
 
+    async def test_a_channel_with_incomplete_connections_can_be_deleted(self: 'ChannelRepositoryContract | IsolatedAsyncioTestCase'):
+        # E.g. after an interrupted persist or delete: a missing key must not stop the deletion of the others
+        sut = self.create_builder().build()
+        channel = self._create_channel(sut)
+        without_queue, without_listener, complete = [channel.add_connection() for _ in range(3)]
+        await sut.persist(channel)
+        listeners, queues = sut.connections_repository.listeners_repository, sut.connections_repository.queues_repository
+        await queues.delete(without_queue.id)
+        await listeners.delete(without_listener.id)
+
+        await sut.delete(channel.id)
+
+        self.assertEqual([], await sut.connections_repository.load_ids(channel.id))
+        for repository in (listeners, queues):
+            self.assertEqual({}, await repository.load_many([without_queue.id, without_listener.id, complete.id]))
+
     async def test_ids_of_persisted_channels_are_returned(self: 'ChannelRepositoryContract | IsolatedAsyncioTestCase'):
         sut = self.create_builder().build()
         channels = [self._create_channel(sut) for _ in range(2)]
