@@ -12,8 +12,8 @@ logger = get_logger()
 
 class ExampleServerListener(MessageQueueListener):
 
-    def on_message(self, msg: Message) -> None:
-        super().on_message(msg)
+    async def on_message(self, msg: Message) -> None:
+        await super().on_message(msg)
         logger.info(f"Received '{msg.payload}'")
 
 

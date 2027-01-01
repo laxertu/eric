@@ -10,30 +10,27 @@ you whether it behaves as the library expects.
 Available contracts
 -------------------
 
-Each contract is mixed with a test case class: ``unittest.TestCase`` or, when some of its use cases are async,
-``unittest.IsolatedAsyncioTestCase``.
+Mix each contract with ``unittest.IsolatedAsyncioTestCase``, as their tests are async. A plain ``TestCase`` would report
+them as passed without running them, so defining such a class raises a ``TypeError``.
 
 .. list-table::
    :header-rows: 1
 
    * - Contract
      - Verifies
-     - Test case class
    * - :class:`~eric_sse.contracts.repository.ChannelRepositoryContract`
-     - Channel repositories, whatever their storages, listeners, queues or custom repositories
-     - ``TestCase``
+     - Channel repositories, whatever their storages, listeners, queues or custom repositories. Also that a channel deleted
+       while it's being persisted, or whose connections are incomplete, leaves nothing behind
    * - :class:`~eric_sse.contracts.channel.ChannelContract`
-     - Channel classes: managing connections and delivering messages
-     - ``IsolatedAsyncioTestCase``
+     - Channel classes: managing connections and delivering messages. Also that a stream ends when its connection is removed
+       or replaced, and takes nothing from the new one if it has a different queue
    * - :class:`~eric_sse.contracts.error_handling.ChannelErrorHandlingContract`
      - Channel classes, when queues and listeners fail
-     - ``IsolatedAsyncioTestCase``
    * - :class:`~eric_sse.contracts.queue.QueueContract`
-     - :class:`~eric_sse.queues.Queue` implementations
-     - ``IsolatedAsyncioTestCase``
+     - :class:`~eric_sse.queues.Queue` implementations. Also that waiting doesn't block the event loop, that a cancelled wait
+       takes no message sent after it, and that ``push_to_many`` and broadcasts keep the order
    * - :class:`~eric_sse.contracts.reliable_queue.ReliableQueueContract`
      - :class:`~eric_sse.queue_patterns.ReliableQueue` setups, whatever their inner queue and in-flight storage
-     - ``IsolatedAsyncioTestCase``
 
 :mod:`eric_sse.contracts.doubles` holds the failing parts and recording error handlers the contracts use. You can
 reuse them in your own tests.
@@ -46,7 +43,7 @@ For a step by step guide, with the repository contract as example, see :doc:`how
 Every contract takes a :class:`~eric_sse.builder.ChannelRepositoryBuilder` as fixture, so you only need to write a
 builder configured with your parts:
 
-1. Subclass the contract together with its test case class.
+1. Subclass the contract together with ``IsolatedAsyncioTestCase``.
 2. Implement ``create_builder()``, returning a builder that uses your parts. It is called once per test.
    ``ReliableQueueContract.create_builder`` also receives the visibility timeout to give your reliable queues.
 3. Implement ``channel_data()``, returning the data passed to the repository's ``create`` for the builder's channel
@@ -55,7 +52,7 @@ builder configured with your parts:
 
 .. code-block:: python
 
-    from unittest import TestCase
+    from unittest import IsolatedAsyncioTestCase
 
     from eric_sse.builder import ChannelRepositoryBuilder
     from eric_sse.contracts.repository import ChannelRepositoryContract
@@ -64,7 +61,7 @@ builder configured with your parts:
     from my_package import RedisQueue, RedisStorage
 
 
-    class RedisStorageTestCase(ChannelRepositoryContract, TestCase):
+    class RedisStorageTestCase(ChannelRepositoryContract, IsolatedAsyncioTestCase):
         def create_builder(self) -> ChannelRepositoryBuilder:
             return ChannelRepositoryBuilder(SSEChannel, RedisStorage()).queues(RedisQueue)
 
@@ -77,7 +74,8 @@ Rules
 -----
 
 * **Start every test from empty storages.** Some tests check that a repository returns exactly what was persisted.
-  With an external storage, either clean it in ``setUp`` / ``tearDown``, or have ``create_builder()`` return a builder
+  With an external storage, either clean it in ``setUp`` / ``tearDown``, or their async
+  versions ``asyncSetUp`` / ``asyncTearDown``, or have ``create_builder()`` return a builder
   over a new namespace (e.g. a random key prefix) each time.
 * **With a storage that serialises values, use queues it can serialise.** Queues are persisted with their connections,
   so if your storage uses e.g. ``pickle``, queues must be picklable. The default :class:`~eric_sse.queues.InMemoryQueue`

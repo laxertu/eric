@@ -210,13 +210,16 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -413,7 +416,7 @@ default.</p></li>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">on_message</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">:</span> <span class="n">MessageContract</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_message</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">:</span> <span class="n">MessageContract</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="c1"># Leaving the room is just a message: stopping the listener ends its stream</span>
         <span class="k">if</span> <span class="n">msg</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s1">'goodbye'</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
@@ -453,19 +456,19 @@ default.</p></li>
     <span class="n">bob_connection</span> <span class="o">=</span> <span class="n">room</span><span class="o">.</span><span class="n">register_listener</span><span class="p">(</span><span class="n">bob</span><span class="p">)</span>
 
     <span class="c1"># 4. Messages can be dispatched before streams start: they wait in each connection's queue</span>
-    <span class="n">room</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">alice_connection</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'private'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="s1">'hi alice, welcome!'</span><span class="p">))</span>
+    <span class="k">await</span> <span class="n">room</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">alice_connection</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'private'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="s1">'hi alice, welcome!'</span><span class="p">))</span>
 
     <span class="c1"># 5. Stream to every user concurrently</span>
     <span class="n">connections</span> <span class="o">=</span> <span class="p">(</span><span class="n">alice_connection</span><span class="p">,</span> <span class="n">bob_connection</span><span class="p">)</span>
     <span class="n">sessions</span> <span class="o">=</span> <span class="p">[</span><span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">user_session</span><span class="p">(</span><span class="n">room</span><span class="p">,</span> <span class="n">connection</span><span class="p">))</span> <span class="k">for</span> <span class="n">connection</span> <span class="ow">in</span> <span class="n">connections</span><span class="p">]</span>
     <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.1</span><span class="p">)</span>
 
-    <span class="n">room</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'chat'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="s1">'hello everybody'</span><span class="p">))</span>
-    <span class="n">room</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'chat'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="s1">'buy spam now'</span><span class="p">))</span>  <span class="c1"># Dropped by before_dispatch</span>
+    <span class="k">await</span> <span class="n">room</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'chat'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="s1">'hello everybody'</span><span class="p">))</span>
+    <span class="k">await</span> <span class="n">room</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'chat'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="s1">'buy spam now'</span><span class="p">))</span>  <span class="c1"># Dropped by before_dispatch</span>
     <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.1</span><span class="p">)</span>
 
     <span class="c1"># 6. Leave: each listener stops on its 'goodbye' message, its stream ends, and the connection is removed</span>
-    <span class="n">room</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'goodbye'</span><span class="p">))</span>
+    <span class="k">await</span> <span class="n">room</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'goodbye'</span><span class="p">))</span>
     <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="o">*</span><span class="n">sessions</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">connection</span> <span class="ow">in</span> <span class="n">connections</span><span class="p">:</span>
         <span class="n">room</span><span class="o">.</span><span class="n">remove_connection</span><span class="p">(</span><span class="n">connection</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>

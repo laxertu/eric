@@ -2,16 +2,7 @@
 # shellcheck disable=SC2164
 set -e  # Stop at the first error: a failed build must not delete the generated docs
 
-#CURRENT_VERSION="$(poetry version --short)"
-#ARCHIVE_DIR="docs_archive/$CURRENT_VERSION"
-#mkdir -p docs_archive
-#if [ -d "$ARCHIVE_DIR" ]; then
-#  echo "$ARCHIVE_DIR already exists, skipping archive step"
-#else
-#  echo "Creating $ARCHIVE_DIR"
-#  cp -rf docs_markdown/ "$ARCHIVE_DIR"
-#  git add "$ARCHIVE_DIR"
-#fi
+./archive_docs.sh
 
 cd docs
 rm -rf build/html/

@@ -59,9 +59,9 @@ class SubscriptionHooksTestCase(IsolatedAsyncioTestCase):
         repository = ChannelRepositoryBuilder(RecordingChannel).build()
         channel = repository.create({})
         channel.add_connection()
-        repository.persist(channel)
+        await repository.persist(channel)
 
-        self.assertEqual([], repository.load_one(channel.id).events)
+        self.assertEqual([], (await repository.load_one(channel.id)).events)
 
 
 class RegisteredListener(MessageQueueListener):
@@ -86,9 +86,9 @@ class ListenerHooksTestCase(IsolatedAsyncioTestCase):
         repository = ChannelRepositoryBuilder(FakeChannel).listeners(RegisteredListener).build()
         channel = repository.create({})
         connection = channel.add_connection()
-        repository.persist(channel)
+        await repository.persist(channel)
 
-        loaded = repository.load_one(channel.id)
+        loaded = await repository.load_one(channel.id)
 
         self.assertEqual([channel, loaded], loaded.get_connection(connection.id).listener.channels)
 
@@ -99,12 +99,12 @@ class DispatchHookTestCase(IsolatedAsyncioTestCase):
         sut = RecordingChannel()
         connection = sut.add_connection()
         connection.listener.start()
-        sut.dispatch(connection.id, Message(msg_type='spam'))
-        sut.broadcast(Message(msg_type='shout', msg_payload='hi'))
+        await sut.dispatch(connection.id, Message(msg_type='spam'))
+        await sut.broadcast(Message(msg_type='shout', msg_payload='hi'))
 
-        self.assertEqual('HI', sut.deliver_next(connection.id).payload)
+        self.assertEqual('HI', (await sut.wait_next(connection.id, 0)).payload)
         with self.assertRaises(NoMessagesException):
-            sut.deliver_next(connection.id)
+            await sut.wait_next(connection.id, 0)
 
 
 class StreamHooksTestCase(IsolatedAsyncioTestCase):
@@ -113,7 +113,7 @@ class StreamHooksTestCase(IsolatedAsyncioTestCase):
         sut = RecordingChannel()
         listener = MessageQueueListenerMock()  # Stops itself after one message
         connection = sut.register_listener(listener)
-        sut.dispatch(connection.id, Message(msg_type='test'))
+        await sut.dispatch(connection.id, Message(msg_type='test'))
         sut.events.clear()
 
         [m async for m in sut.message_stream(connection.id)]
@@ -133,7 +133,7 @@ class StreamHooksTestCase(IsolatedAsyncioTestCase):
     async def test_end_on_client_disconnection(self):
         sut = RecordingChannel()
         connection = sut.add_connection()
-        sut.dispatch(connection.id, Message(msg_type='test'))
+        await sut.dispatch(connection.id, Message(msg_type='test'))
 
         stream = sut.message_stream(connection.id)
         await stream.__anext__()
@@ -143,17 +143,17 @@ class StreamHooksTestCase(IsolatedAsyncioTestCase):
     async def _stream_with_failing_queue(self, sut: RecordingChannel, fail_times: int):
         connection = sut.add_connection()
         queue = sut.get_connection(connection.id).queue
-        original_wait_pop = queue.wait_pop
+        original_pop = queue.pop
         failures = {'left': fail_times}
 
-        async def failing_wait_pop(timeout):
+        async def failing_pop(timeout=0):
             if failures['left'] > 0:
                 failures['left'] -= 1
                 raise RuntimeError('backend down')
-            return await original_wait_pop(timeout)
+            return await original_pop(timeout)
 
-        queue.wait_pop = failing_wait_pop
-        sut.dispatch(connection.id, Message(msg_type='test'))
+        queue.pop = failing_pop
+        await sut.dispatch(connection.id, Message(msg_type='test'))
         asyncio.get_running_loop().call_later(0.5, connection.listener.stop)
         return [type(m).__name__ if isinstance(m, Exception) else m.type async for m in sut.message_stream(connection.id)]
 

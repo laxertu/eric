@@ -52,13 +52,14 @@ Raised when trying to fetch from an empty queue
 
 Raised when an unexpected error occurs while trying to fetch messages from a queue.
 
-Concrete implementations of `ObjectRepositoryInterface` should wrap here the unexpected exceptions they catch before raising.
+Concrete implementations of [`ChannelRepositoryInterface`](persistence.md#eric_sse.interfaces.ChannelRepositoryInterface) and the other repository interfaces
+should wrap here the unexpected exceptions they catch before raising.
 
 <a id="eric_sse.exception.StoppedListenerException"></a>
 
 ### *exception* StoppedListenerException
 
-Raised when waiting for messages of a listener that is not running, see [`deliver_next()`](entities.md#eric_sse.entities.AbstractChannel.deliver_next) and [`wait_next()`](entities.md#eric_sse.entities.AbstractChannel.wait_next).
+Raised when waiting for messages of a listener that is not running, see [`wait_next()`](entities.md#eric_sse.entities.AbstractChannel.wait_next).
 
 <a id="eric_sse.exception.StoppedListenerException.__init__"></a>
 

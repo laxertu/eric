@@ -210,13 +210,16 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -378,9 +381,11 @@ queue, the dead letter queue, where it can be inspected, redelivered or discarde
 <p><a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.DeadLetterHandler" title="eric_sse.queue_patterns.DeadLetterHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">DeadLetterHandler</span></code></a> dead-letters a message when:</p>
 <ul class="simple">
 <li><p>pushing it to a listener’s queue fails, e.g. the queue backend is down. The channel still re-raises the error (or logs it, in a broadcast);</p></li>
-<li><p>the listener’s <a class="reference internal" href="reference/entities.html#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a> raises. The channel still delivers the message.</p></li>
+<li><p>the listener’s <a class="reference internal" href="reference/entities.html#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a> raises. The channel still delivers the message.
+The same happens with <a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a>.</p></li>
 </ul>
-<p>Pop errors are not dead-lettered, because no message is available when they occur.</p>
+<p>Pop errors are not dead-lettered, because no message is available when they occur. Nor is a message whose <code class="docutils literal notranslate"><span class="pre">on_message</span></code> is
+cancelled because the client left: to keep it, use a <a class="reference internal" href="reliable_queue.html"><span class="doc">Reliable Queue</span></a>.</p>
 <p><strong>Setup</strong></p>
 <p>The handler is both a queuing and a listener error handler: register the same instance for both.
 On a single channel:</p>
@@ -415,13 +420,14 @@ On a single channel:</p>
 <p><strong>Inspecting and redelivering</strong></p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.exception</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoMessagesException</span>
 
-<span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">dead_letter</span> <span class="o">=</span> <span class="n">dead_letters</span><span class="o">.</span><span class="n">queue</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
-    <span class="k">except</span> <span class="n">NoMessagesException</span><span class="p">:</span>
-        <span class="k">break</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">dead_letter</span><span class="o">.</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">dead_letter</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">dead_letter</span><span class="o">.</span><span class="n">error</span><span class="p">)</span>
-    <span class="n">channel</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">dead_letter</span><span class="o">.</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">dead_letter</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">redeliver</span><span class="p">():</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">dead_letter</span> <span class="o">=</span> <span class="k">await</span> <span class="n">dead_letters</span><span class="o">.</span><span class="n">queue</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+        <span class="k">except</span> <span class="n">NoMessagesException</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">dead_letter</span><span class="o">.</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">dead_letter</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">dead_letter</span><span class="o">.</span><span class="n">error</span><span class="p">)</span>
+        <span class="k">await</span> <span class="n">channel</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">dead_letter</span><span class="o">.</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">dead_letter</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>If the connection no longer exists, <code class="docutils literal notranslate"><span class="pre">dispatch</span></code> raises an <a class="reference internal" href="reference/exceptions.html#eric_sse.exception.InvalidConnectionException" title="eric_sse.exception.InvalidConnectionException"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidConnectionException</span></code></a>.</p>
@@ -437,11 +443,12 @@ This way, the channel goes on with the original error as if no handler was regis
 <p>Override <a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.DeadLetterHandler._dead_letter" title="eric_sse.queue_patterns.DeadLetterHandler._dead_letter"><code class="xref py py-meth docutils literal notranslate"><span class="pre">_dead_letter()</span></code></a> to change what is stored, e.g. to add a timestamp
 or to skip some message types:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SelectiveDeadLetterHandler</span><span class="p">(</span><span class="n">DeadLetterHandler</span><span class="p">):</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_dead_letter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">connection_id</span><span class="p">,</span> <span class="n">msg</span><span class="p">,</span> <span class="n">exception</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_dead_letter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">connection_id</span><span class="p">,</span> <span class="n">msg</span><span class="p">,</span> <span class="n">exception</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">msg</span><span class="o">.</span><span class="n">type</span> <span class="o">!=</span> <span class="s1">'heartbeat'</span><span class="p">:</span>
-            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_dead_letter</span><span class="p">(</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">msg</span><span class="p">,</span> <span class="n">exception</span><span class="p">)</span>
+            <span class="k">await</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_dead_letter</span><span class="p">(</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">msg</span><span class="p">,</span> <span class="n">exception</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>If the application shuts down meanwhile, it may run twice for the same message.</p>
 <p>See <a class="reference internal" href="reference/queue_patterns.html"><span class="doc">Queue patterns</span></a> for the classes.</p>
 </section>
 

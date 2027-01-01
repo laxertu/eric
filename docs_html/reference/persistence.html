@@ -214,13 +214,16 @@
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="../devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -389,29 +392,41 @@
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-eric_sse.repository">Base repositories</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository._KeyedLocks"><code class="docutils literal notranslate"><span class="pre">_KeyedLocks</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository._KeyedLocks.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository._KeyedLocks.of"><code class="docutils literal notranslate"><span class="pre">of()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository._KeyedLocks.wait_free"><code class="docutils literal notranslate"><span class="pre">wait_free()</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage"><code class="docutils literal notranslate"><span class="pre">KvStorage</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.fetch_by_prefix"><code class="docutils literal notranslate"><span class="pre">fetch_by_prefix()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.upsert"><code class="docutils literal notranslate"><span class="pre">upsert()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.upsert_many"><code class="docutils literal notranslate"><span class="pre">upsert_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.fetch_one"><code class="docutils literal notranslate"><span class="pre">fetch_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.fetch_many"><code class="docutils literal notranslate"><span class="pre">fetch_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage"><code class="docutils literal notranslate"><span class="pre">InMemoryStorage</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.fetch_by_prefix"><code class="docutils literal notranslate"><span class="pre">fetch_by_prefix()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.upsert"><code class="docutils literal notranslate"><span class="pre">upsert()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.upsert_many"><code class="docutils literal notranslate"><span class="pre">upsert_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.fetch_one"><code class="docutils literal notranslate"><span class="pre">fetch_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage"><code class="docutils literal notranslate"><span class="pre">PrefixedStorage</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.fetch_by_prefix"><code class="docutils literal notranslate"><span class="pre">fetch_by_prefix()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.upsert"><code class="docutils literal notranslate"><span class="pre">upsert()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.upsert_many"><code class="docutils literal notranslate"><span class="pre">upsert_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.fetch_one"><code class="docutils literal notranslate"><span class="pre">fetch_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.fetch_many"><code class="docutils literal notranslate"><span class="pre">fetch_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository"><code class="docutils literal notranslate"><span class="pre">KvListenerRepository</span></code></a><ul class="nav section-nav flex-column">
@@ -420,7 +435,9 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.load_many"><code class="docutils literal notranslate"><span class="pre">load_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository"><code class="docutils literal notranslate"><span class="pre">KvQueueRepository</span></code></a><ul class="nav section-nav flex-column">
@@ -429,7 +446,9 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.load_many"><code class="docutils literal notranslate"><span class="pre">load_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ChannelRepository"><code class="docutils literal notranslate"><span class="pre">ChannelRepository</span></code></a><ul class="nav section-nav flex-column">
@@ -451,7 +470,9 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.load_all"><code class="docutils literal notranslate"><span class="pre">load_all()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.load_one"><code class="docutils literal notranslate"><span class="pre">load_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -462,7 +483,9 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.load_many"><code class="docutils literal notranslate"><span class="pre">load_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface"><code class="docutils literal notranslate"><span class="pre">ListenerRepositoryInterface</span></code></a><ul class="nav section-nav flex-column">
@@ -470,7 +493,9 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.load_many"><code class="docutils literal notranslate"><span class="pre">load_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface"><code class="docutils literal notranslate"><span class="pre">ConnectionRepositoryInterface</span></code></a><ul class="nav section-nav flex-column">
@@ -480,7 +505,9 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_all"><code class="docutils literal notranslate"><span class="pre">load_all()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_one"><code class="docutils literal notranslate"><span class="pre">load_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ChannelRepositoryInterface"><code class="docutils literal notranslate"><span class="pre">ChannelRepositoryInterface</span></code></a><ul class="nav section-nav flex-column">
@@ -686,30 +713,82 @@ Unlike other parts, repeated calls add handlers instead of replacing them.</p>
 <section id="module-eric_sse.repository">
 <span id="base-repositories"></span><h2>Base repositories<a class="headerlink" href="#module-eric_sse.repository" title="Link to this heading">#</a></h2>
 <dl class="py class">
+<dt class="sig sig-object py" id="eric_sse.repository._KeyedLocks">
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">_KeyedLocks</span></span><a class="headerlink" href="#eric_sse.repository._KeyedLocks" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>An asyncio lock per key, kept only while somebody holds it or waits for it, so locks of forgotten keys don’t pile up.
+Each event loop has its own ones, as asyncio doesn’t allow sharing them. A loop is referenced only while one of its
+locks is in use.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository._KeyedLocks.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository._KeyedLocks.__init__" title="Link to this definition">#</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository._KeyedLocks.of">
+<span class="sig-name descname"><span class="pre">of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository._KeyedLocks.of" title="Link to this definition">#</a></dt>
+<dd><p>Use it at once, as in <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">with</span> <span class="pre">locks.of(key)</span></code>: another call may return a different lock if this one is dropped.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>key</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>Lock</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository._KeyedLocks.wait_free">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">wait_free</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository._KeyedLocks.wait_free" title="Link to this definition">#</a></dt>
+<dd><p>Waits until nobody holds the lock of <strong>key</strong>, without taking it. Cheap if nobody does.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>key</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.repository.KvStorage">
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">KvStorage</span></span><a class="headerlink" href="#eric_sse.repository.KvStorage" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/abc.html#abc.ABC" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ABC</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Generic" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>]</p>
 <p>Represents a Key Value storage engine. Provides functionalities do load, persist and find by key prefix</p>
 <p>Values are Python objects: implementations choose how to serialise them. With <code class="docutils literal notranslate"><span class="pre">pickle</span></code>, whoever can write to the
 storage can run code in the application.</p>
+<p>Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.</p>
+<p>A cancelled call, e.g. because a client left, may have been done or not, but <strong>it must not change anything after it has
+ended</strong>. Otherwise a late write could undo a newer one, e.g. bring back a deleted channel. Neither an async client nor
+<code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code> is enough by itself: the request may have already been sent, and the server apply it later, and
+threads go on after a cancellation. Check what the client does when it is cancelled, or wait for the call to end with
+<a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+    <span class="k">await</span> <span class="n">finish</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">run_in_executor</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">delete</span><span class="p">,</span> <span class="n">key</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>See <code class="docutils literal notranslate"><span class="pre">SqliteStorage</span></code> in <code class="docutils literal notranslate"><span class="pre">examples/tutorial_kv_storage.py</span></code>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvStorage.fetch_by_prefix">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_by_prefix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.fetch_by_prefix" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_by_prefix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.fetch_by_prefix" title="Link to this definition">#</a></dt>
 <dd><p>Search by KV prefix. An empty prefix returns all items.</p>
-<p>Implementations must tolerate deletions of fetched keys while the result is being iterated.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>prefix</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<em>T</em>]</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<em>T</em>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvStorage.upsert">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">upsert</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.upsert" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">upsert</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.upsert" title="Link to this definition">#</a></dt>
 <dd><p>Updates or inserts a value given its corresponding key</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -722,8 +801,22 @@ storage can run code in the application.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.KvStorage.upsert_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">upsert_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.upsert_many" title="Link to this definition">#</a></dt>
+<dd><p>Updates or inserts values, given by key. Without items it does nothing.</p>
+<p>It doesn’t need to be atomic: if it fails or is cancelled, some values may have been written.</p>
+<p>The default implementation calls <a class="reference internal" href="#eric_sse.repository.KvStorage.upsert" title="eric_sse.repository.KvStorage.upsert"><code class="xref py py-meth docutils literal notranslate"><span class="pre">upsert()</span></code></a> for each item. Override it if the backend can write many values in
+one call: persisting a channel writes all its connections, listeners and queues through it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>items</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>T</em><em>]</em>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvStorage.fetch_one">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.fetch_one" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.fetch_one" title="Link to this definition">#</a></dt>
 <dd><p>Return value correspondant to key</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -737,7 +830,7 @@ storage can run code in the application.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvStorage.fetch_many">
-<span class="sig-name descname"><span class="pre">fetch_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.fetch_many" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.fetch_many" title="Link to this definition">#</a></dt>
 <dd><p>Values of the given keys, by key. Missing keys are left out.</p>
 <p>The default implementation calls <a class="reference internal" href="#eric_sse.repository.KvStorage.fetch_one" title="eric_sse.repository.KvStorage.fetch_one"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fetch_one()</span></code></a> for each key. Override it if the backend can read many keys in
 one call: loading a channel reads all its listeners and queues through it.</p>
@@ -753,11 +846,25 @@ one call: loading a channel reads all its listeners and queues through it.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvStorage.delete">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.delete" title="Link to this definition">#</a></dt>
 <dd><p>Idempotent deletion. Do not throw an error on invalid key</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>key</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.KvStorage.delete_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvStorage.delete_many" title="Link to this definition">#</a></dt>
+<dd><p>Deletes the given keys, ignoring missing ones. Without keys it does nothing.</p>
+<p>It doesn’t need to be atomic: if it fails or is cancelled, some keys may have been deleted.</p>
+<p>The default implementation calls <a class="reference internal" href="#eric_sse.repository.KvStorage.delete" title="eric_sse.repository.KvStorage.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> for each key. Override it if the backend can delete many keys in
+one call: deleting a channel deletes all its connections, listeners and queues through it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>keys</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -781,22 +888,21 @@ one call: loading a channel reads all its listeners and queues through it.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.InMemoryStorage.fetch_by_prefix">
-<span class="sig-name descname"><span class="pre">fetch_by_prefix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.fetch_by_prefix" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_by_prefix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.fetch_by_prefix" title="Link to this definition">#</a></dt>
 <dd><p>Search by KV prefix. An empty prefix returns all items.</p>
-<p>Implementations must tolerate deletions of fetched keys while the result is being iterated.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>prefix</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<em>T</em>]</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<em>T</em>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.InMemoryStorage.upsert">
-<span class="sig-name descname"><span class="pre">upsert</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.upsert" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">upsert</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.upsert" title="Link to this definition">#</a></dt>
 <dd><p>Updates or inserts a value given its corresponding key</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -809,8 +915,22 @@ one call: loading a channel reads all its listeners and queues through it.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.InMemoryStorage.upsert_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">upsert_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.upsert_many" title="Link to this definition">#</a></dt>
+<dd><p>Updates or inserts values, given by key. Without items it does nothing.</p>
+<p>It doesn’t need to be atomic: if it fails or is cancelled, some values may have been written.</p>
+<p>The default implementation calls <a class="reference internal" href="#eric_sse.repository.InMemoryStorage.upsert" title="eric_sse.repository.InMemoryStorage.upsert"><code class="xref py py-meth docutils literal notranslate"><span class="pre">upsert()</span></code></a> for each item. Override it if the backend can write many values in
+one call: persisting a channel writes all its connections, listeners and queues through it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>items</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>T</em><em>]</em>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.InMemoryStorage.fetch_one">
-<span class="sig-name descname"><span class="pre">fetch_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.fetch_one" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.fetch_one" title="Link to this definition">#</a></dt>
 <dd><p>Return value correspondant to key</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -824,11 +944,25 @@ one call: loading a channel reads all its listeners and queues through it.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.InMemoryStorage.delete">
-<span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.delete" title="Link to this definition">#</a></dt>
 <dd><p>Idempotent deletion. Do not throw an error on invalid key</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>key</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.InMemoryStorage.delete_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.InMemoryStorage.delete_many" title="Link to this definition">#</a></dt>
+<dd><p>Deletes the given keys, ignoring missing ones. Without keys it does nothing.</p>
+<p>It doesn’t need to be atomic: if it fails or is cancelled, some keys may have been deleted.</p>
+<p>The default implementation calls <a class="reference internal" href="#eric_sse.repository.InMemoryStorage.delete" title="eric_sse.repository.InMemoryStorage.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> for each key. Override it if the backend can delete many keys in
+one call: deleting a channel deletes all its connections, listeners and queues through it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>keys</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -857,22 +991,21 @@ Prefixes of storages sharing the same instance must not be prefixes of each othe
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.PrefixedStorage.fetch_by_prefix">
-<span class="sig-name descname"><span class="pre">fetch_by_prefix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.fetch_by_prefix" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_by_prefix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.fetch_by_prefix" title="Link to this definition">#</a></dt>
 <dd><p>Search by KV prefix. An empty prefix returns all items.</p>
-<p>Implementations must tolerate deletions of fetched keys while the result is being iterated.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>prefix</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<em>T</em>]</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<em>T</em>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.PrefixedStorage.upsert">
-<span class="sig-name descname"><span class="pre">upsert</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.upsert" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">upsert</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.upsert" title="Link to this definition">#</a></dt>
 <dd><p>Updates or inserts a value given its corresponding key</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -885,8 +1018,22 @@ Prefixes of storages sharing the same instance must not be prefixes of each othe
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.PrefixedStorage.upsert_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">upsert_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.upsert_many" title="Link to this definition">#</a></dt>
+<dd><p>Updates or inserts values, given by key. Without items it does nothing.</p>
+<p>It doesn’t need to be atomic: if it fails or is cancelled, some values may have been written.</p>
+<p>The default implementation calls <a class="reference internal" href="#eric_sse.repository.PrefixedStorage.upsert" title="eric_sse.repository.PrefixedStorage.upsert"><code class="xref py py-meth docutils literal notranslate"><span class="pre">upsert()</span></code></a> for each item. Override it if the backend can write many values in
+one call: persisting a channel writes all its connections, listeners and queues through it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>items</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>T</em><em>]</em>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.PrefixedStorage.fetch_one">
-<span class="sig-name descname"><span class="pre">fetch_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.fetch_one" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.fetch_one" title="Link to this definition">#</a></dt>
 <dd><p>Return value correspondant to key</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -900,7 +1047,7 @@ Prefixes of storages sharing the same instance must not be prefixes of each othe
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.PrefixedStorage.fetch_many">
-<span class="sig-name descname"><span class="pre">fetch_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.fetch_many" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">fetch_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.fetch_many" title="Link to this definition">#</a></dt>
 <dd><p>Values of the given keys, by key. Missing keys are left out.</p>
 <p>The default implementation calls <a class="reference internal" href="#eric_sse.repository.PrefixedStorage.fetch_one" title="eric_sse.repository.PrefixedStorage.fetch_one"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fetch_one()</span></code></a> for each key. Override it if the backend can read many keys in
 one call: loading a channel reads all its listeners and queues through it.</p>
@@ -916,11 +1063,25 @@ one call: loading a channel reads all its listeners and queues through it.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.PrefixedStorage.delete">
-<span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.delete" title="Link to this definition">#</a></dt>
 <dd><p>Idempotent deletion. Do not throw an error on invalid key</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>key</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.PrefixedStorage.delete_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.PrefixedStorage.delete_many" title="Link to this definition">#</a></dt>
+<dd><p>Deletes the given keys, ignoring missing ones. Without keys it does nothing.</p>
+<p>It doesn’t need to be atomic: if it fails or is cancelled, some keys may have been deleted.</p>
+<p>The default implementation calls <a class="reference internal" href="#eric_sse.repository.PrefixedStorage.delete" title="eric_sse.repository.PrefixedStorage.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> for each key. Override it if the backend can delete many keys in
+one call: deleting a channel deletes all its connections, listeners and queues through it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>keys</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -968,7 +1129,7 @@ Defaults to <a class="reference internal" href="entities.html#eric_sse.listener.
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvListenerRepository.load">
-<span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.load" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.load" title="Link to this definition">#</a></dt>
 <dd><p>Loads a listener given the connection id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -982,7 +1143,7 @@ Defaults to <a class="reference internal" href="entities.html#eric_sse.listener.
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvListenerRepository.load_many">
-<span class="sig-name descname"><span class="pre">load_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.load_many" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.load_many" title="Link to this definition">#</a></dt>
 <dd><p>Listeners of the given connections, by connection id. Missing ones are left out.
 Calls <a class="reference internal" href="#eric_sse.repository.KvListenerRepository.load" title="eric_sse.repository.KvListenerRepository.load"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load()</span></code></a> for each one: override it if they can be loaded together.</p>
 <dl class="field-list simple">
@@ -997,7 +1158,7 @@ Calls <a class="reference internal" href="#eric_sse.repository.KvListenerReposit
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvListenerRepository.persist">
-<span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">listener</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.persist" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">listener</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.persist" title="Link to this definition">#</a></dt>
 <dd><p>Persists listener and assign to connection.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1010,12 +1171,36 @@ Calls <a class="reference internal" href="#eric_sse.repository.KvListenerReposit
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.KvListenerRepository.persist_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">listeners</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.persist_many" title="Link to this definition">#</a></dt>
+<dd><p>Persists listeners, given by the id of the connection they belong to. If it fails, some may have been persisted.
+Calls <a class="reference internal" href="#eric_sse.repository.KvListenerRepository.persist" title="eric_sse.repository.KvListenerRepository.persist"><code class="xref py py-meth docutils literal notranslate"><span class="pre">persist()</span></code></a> for each one: override it if they can be written together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>listeners</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>L</em><em>]</em>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvListenerRepository.delete">
-<span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.delete" title="Link to this definition">#</a></dt>
 <dd><p>Deleted a listener given the connection id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.KvListenerRepository.delete_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvListenerRepository.delete_many" title="Link to this definition">#</a></dt>
+<dd><p>Deletes the listeners of the given connections. If it fails, some may have been deleted.
+Calls <a class="reference internal" href="#eric_sse.repository.KvListenerRepository.delete" title="eric_sse.repository.KvListenerRepository.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> for each one: override it if they can be deleted together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>connection_ids</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1067,7 +1252,7 @@ such as <a class="reference internal" href="#eric_sse.repository.InMemoryStorage
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvQueueRepository.load">
-<span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.load" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.load" title="Link to this definition">#</a></dt>
 <dd><p>Loads a queue given the connection id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1081,7 +1266,7 @@ such as <a class="reference internal" href="#eric_sse.repository.InMemoryStorage
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvQueueRepository.load_many">
-<span class="sig-name descname"><span class="pre">load_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.load_many" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.load_many" title="Link to this definition">#</a></dt>
 <dd><p>Queues of the given connections, by connection id. Missing ones are left out.
 Calls <a class="reference internal" href="#eric_sse.repository.KvQueueRepository.load" title="eric_sse.repository.KvQueueRepository.load"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load()</span></code></a> for each one: override it if they can be loaded together.</p>
 <dl class="field-list simple">
@@ -1096,7 +1281,7 @@ Calls <a class="reference internal" href="#eric_sse.repository.KvQueueRepository
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvQueueRepository.persist">
-<span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queue</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.persist" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queue</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.persist" title="Link to this definition">#</a></dt>
 <dd><p>Persists queue and assign to connection.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1109,12 +1294,36 @@ Calls <a class="reference internal" href="#eric_sse.repository.KvQueueRepository
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.KvQueueRepository.persist_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">queues</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.persist_many" title="Link to this definition">#</a></dt>
+<dd><p>Persists queues, given by the id of the connection they belong to. If it fails, some may have been persisted.
+Calls <a class="reference internal" href="#eric_sse.repository.KvQueueRepository.persist" title="eric_sse.repository.KvQueueRepository.persist"><code class="xref py py-meth docutils literal notranslate"><span class="pre">persist()</span></code></a> for each one: override it if they can be written together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>queues</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Q</em><em>]</em>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.KvQueueRepository.delete">
-<span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.delete" title="Link to this definition">#</a></dt>
 <dd><p>Deletes a queue given the connection id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.KvQueueRepository.delete_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.KvQueueRepository.delete_many" title="Link to this definition">#</a></dt>
+<dd><p>Deletes the queues of the given connections. If it fails, some may have been deleted.
+Calls <a class="reference internal" href="#eric_sse.repository.KvQueueRepository.delete" title="eric_sse.repository.KvQueueRepository.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> for each one: override it if they can be deleted together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>connection_ids</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1129,6 +1338,14 @@ Calls <a class="reference internal" href="#eric_sse.repository.KvQueueRepository
 <a class="reference internal" href="entities.html#eric_sse.entities.AbstractChannel.from_dict" title="eric_sse.entities.AbstractChannel.from_dict"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_dict()</span></code></a> methods.</p>
 <p>Channels it builds get <a class="reference internal" href="#eric_sse.repository.ChannelRepository.connections_repository" title="eric_sse.repository.ChannelRepository.connections_repository"><code class="xref py py-attr docutils literal notranslate"><span class="pre">connections_repository</span></code></a> as <strong>connections_factory</strong>,
 so that new connections are created by the persistence layer.</p>
+<p>Operations on the same channel run one at a time, in the order they are called, e.g. a channel deleted while it is
+being persisted leaves nothing in the storage. Those on different channels don’t wait for each other. This doesn’t
+cover other processes, other repository objects, even on the same storage, and direct use of
+<a class="reference internal" href="#eric_sse.repository.ChannelRepository.connections_repository" title="eric_sse.repository.ChannelRepository.connections_repository"><code class="xref py py-attr docutils literal notranslate"><span class="pre">connections_repository</span></code></a>.</p>
+<p>If an operation fails or is cancelled, part of it may have been done: repeat it, or delete the channel. Meanwhile the
+channel is loaded without the connections that are not completely stored. There is an exception: if a connection that
+replaced another one with the same id was being persisted, it may be loaded with its new listener and the old queue, so
+repeat <a class="reference internal" href="#eric_sse.repository.ChannelRepository.persist" title="eric_sse.repository.ChannelRepository.persist"><code class="xref py py-meth docutils literal notranslate"><span class="pre">persist()</span></code></a> with the channel in memory before loading it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1178,30 +1395,30 @@ so that new connections are created by the persistence layer.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ChannelRepository.load_all">
-<span class="sig-name descname"><span class="pre">load_all</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.load_all" title="Link to this definition">#</a></dt>
-<dd><p>Loads all channels</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_all</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.load_all" title="Link to this definition">#</a></dt>
+<dd><p>Loads all channels, one at a time. Those deleted meanwhile are left out.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<em>C</em>]</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<em>C</em>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ChannelRepository.load_ids">
-<span class="sig-name descname"><span class="pre">load_ids</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.load_ids" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_ids</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.load_ids" title="Link to this definition">#</a></dt>
 <dd><p>Ids of all channels, without loading their connections.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ChannelRepository.load_one">
-<span class="sig-name descname"><span class="pre">load_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.load_one" title="Link to this definition">#</a></dt>
-<dd><p>Loads a channel given its it</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.load_one" title="Link to this definition">#</a></dt>
+<dd><p>Loads a channel given its id</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
@@ -1214,8 +1431,9 @@ so that new connections are created by the persistence layer.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ChannelRepository.persist">
-<span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.persist" title="Link to this definition">#</a></dt>
-<dd><p>Persists channel configuration and its connections. Raises a TypeError if channel is not exactly of <strong>channel_class</strong>.</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.persist" title="Link to this definition">#</a></dt>
+<dd><p>Persists channel configuration and its connections, as they are when its turn comes: connections added or removed
+meanwhile need another call. Raises a TypeError if channel is not exactly of <strong>channel_class</strong>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>channel</strong> (<em>C</em>)</p>
@@ -1225,7 +1443,7 @@ so that new connections are created by the persistence layer.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ChannelRepository.delete">
-<span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ChannelRepository.delete" title="Link to this definition">#</a></dt>
 <dd><p>Deletes channel configuration and its connections. Idempotent.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1287,35 +1505,35 @@ correspondant repositories for related objects ones.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ConnectionRepository.load_ids">
-<span class="sig-name descname"><span class="pre">load_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.load_ids" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.load_ids" title="Link to this definition">#</a></dt>
 <dd><p>Ids of the connections managed by a given channel, without loading their listeners and queues.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ConnectionRepository.load_all">
-<span class="sig-name descname"><span class="pre">load_all</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.load_all" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_all</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.load_all" title="Link to this definition">#</a></dt>
 <dd><p>Loads all connections managed by a given channel</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<a class="reference internal" href="entities.html#eric_sse.connection.Connection" title="eric_sse.connection.Connection"><em>Connection</em></a>]</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference internal" href="entities.html#eric_sse.connection.Connection" title="eric_sse.connection.Connection"><em>Connection</em></a>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ConnectionRepository.load_one">
-<span class="sig-name descname"><span class="pre">load_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.load_one" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.load_one" title="Link to this definition">#</a></dt>
 <dd><p>Loads a connection given the connection and channel id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1332,7 +1550,7 @@ correspondant repositories for related objects ones.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ConnectionRepository.persist">
-<span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.persist" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.persist" title="Link to this definition">#</a></dt>
 <dd><p>Persists a connection and assign it to a channel.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1345,14 +1563,46 @@ correspondant repositories for related objects ones.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.ConnectionRepository.persist_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connections</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.persist_many" title="Link to this definition">#</a></dt>
+<dd><p>Persists connections and assigns them to a channel. If it fails or is cancelled, part of it may have been done:
+what is stored must still be found by <a class="reference internal" href="#eric_sse.repository.ConnectionRepository.load_ids" title="eric_sse.repository.ConnectionRepository.load_ids"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load_ids()</span></code></a>, or it could never be deleted.
+Calls <a class="reference internal" href="#eric_sse.repository.ConnectionRepository.persist" title="eric_sse.repository.ConnectionRepository.persist"><code class="xref py py-meth docutils literal notranslate"><span class="pre">persist()</span></code></a> for each one: override it if they can be written together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>connections</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference internal" href="entities.html#eric_sse.connection.Connection" title="eric_sse.connection.Connection"><em>Connection</em></a><em>]</em>)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.repository.ConnectionRepository.delete">
-<span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.delete" title="Link to this definition">#</a></dt>
 <dd><p>Deletes a connection given the connection and channel id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
 <li><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.repository.ConnectionRepository.delete_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.repository.ConnectionRepository.delete_many" title="Link to this definition">#</a></dt>
+<dd><p>Deletes connections of a channel. If it fails or is cancelled, part of it may have been done: <a class="reference internal" href="#eric_sse.repository.ConnectionRepository.load_ids" title="eric_sse.repository.ConnectionRepository.load_ids"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load_ids()</span></code></a>
+must still find the connections that are not completely deleted.
+Calls <a class="reference internal" href="#eric_sse.repository.ConnectionRepository.delete" title="eric_sse.repository.ConnectionRepository.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> for each one: override it if they can be deleted together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>connection_ids</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -1381,7 +1631,7 @@ correspondant repositories for related objects ones.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.QueueRepositoryInterface.load">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.load" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.load" title="Link to this definition">#</a></dt>
 <dd><p>Loads a queue given the connection id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1395,7 +1645,7 @@ correspondant repositories for related objects ones.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.QueueRepositoryInterface.load_many">
-<span class="sig-name descname"><span class="pre">load_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.load_many" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.load_many" title="Link to this definition">#</a></dt>
 <dd><p>Queues of the given connections, by connection id. Missing ones are left out.
 Calls <a class="reference internal" href="#eric_sse.interfaces.QueueRepositoryInterface.load" title="eric_sse.interfaces.QueueRepositoryInterface.load"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load()</span></code></a> for each one: override it if they can be loaded together.</p>
 <dl class="field-list simple">
@@ -1410,7 +1660,7 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.QueueRepositoryIn
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.QueueRepositoryInterface.persist">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queue</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.persist" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queue</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.persist" title="Link to this definition">#</a></dt>
 <dd><p>Persists queue and assign to connection.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1423,12 +1673,36 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.QueueRepositoryIn
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.interfaces.QueueRepositoryInterface.persist_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">queues</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.persist_many" title="Link to this definition">#</a></dt>
+<dd><p>Persists queues, given by the id of the connection they belong to. If it fails, some may have been persisted.
+Calls <a class="reference internal" href="#eric_sse.interfaces.QueueRepositoryInterface.persist" title="eric_sse.interfaces.QueueRepositoryInterface.persist"><code class="xref py py-meth docutils literal notranslate"><span class="pre">persist()</span></code></a> for each one: override it if they can be written together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>queues</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Q</em><em>]</em>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.QueueRepositoryInterface.delete">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.delete" title="Link to this definition">#</a></dt>
 <dd><p>Deletes a queue given the connection id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.interfaces.QueueRepositoryInterface.delete_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.QueueRepositoryInterface.delete_many" title="Link to this definition">#</a></dt>
+<dd><p>Deletes the queues of the given connections. If it fails, some may have been deleted.
+Calls <a class="reference internal" href="#eric_sse.interfaces.QueueRepositoryInterface.delete" title="eric_sse.interfaces.QueueRepositoryInterface.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> for each one: override it if they can be deleted together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>connection_ids</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1453,7 +1727,7 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.QueueRepositoryIn
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ListenerRepositoryInterface.load">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.load" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.load" title="Link to this definition">#</a></dt>
 <dd><p>Loads a listener given the connection id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1467,7 +1741,7 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.QueueRepositoryIn
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ListenerRepositoryInterface.load_many">
-<span class="sig-name descname"><span class="pre">load_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.load_many" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.load_many" title="Link to this definition">#</a></dt>
 <dd><p>Listeners of the given connections, by connection id. Missing ones are left out.
 Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositoryInterface.load" title="eric_sse.interfaces.ListenerRepositoryInterface.load"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load()</span></code></a> for each one: override it if they can be loaded together.</p>
 <dl class="field-list simple">
@@ -1482,7 +1756,7 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ListenerRepositoryInterface.persist">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">listener</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.persist" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">listener</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.persist" title="Link to this definition">#</a></dt>
 <dd><p>Persists listener and assign to connection.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1495,12 +1769,36 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.interfaces.ListenerRepositoryInterface.persist_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">listeners</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.persist_many" title="Link to this definition">#</a></dt>
+<dd><p>Persists listeners, given by the id of the connection they belong to. If it fails, some may have been persisted.
+Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositoryInterface.persist" title="eric_sse.interfaces.ListenerRepositoryInterface.persist"><code class="xref py py-meth docutils literal notranslate"><span class="pre">persist()</span></code></a> for each one: override it if they can be written together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>listeners</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>L</em><em>]</em>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ListenerRepositoryInterface.delete">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.delete" title="Link to this definition">#</a></dt>
 <dd><p>Deleted a listener given the connection id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.interfaces.ListenerRepositoryInterface.delete_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ListenerRepositoryInterface.delete_many" title="Link to this definition">#</a></dt>
+<dd><p>Deletes the listeners of the given connections. If it fails, some may have been deleted.
+Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositoryInterface.delete" title="eric_sse.interfaces.ListenerRepositoryInterface.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> for each one: override it if they can be deleted together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>connection_ids</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1525,35 +1823,35 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ConnectionRepositoryInterface.load_ids">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_ids" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_ids" title="Link to this definition">#</a></dt>
 <dd><p>Ids of the connections managed by a given channel, without loading their listeners and queues.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ConnectionRepositoryInterface.load_all">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_all</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_all" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_all</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_all" title="Link to this definition">#</a></dt>
 <dd><p>Loads all connections managed by a given channel</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<a class="reference internal" href="entities.html#eric_sse.connection.Connection" title="eric_sse.connection.Connection"><em>Connection</em></a>]</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference internal" href="entities.html#eric_sse.connection.Connection" title="eric_sse.connection.Connection"><em>Connection</em></a>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ConnectionRepositoryInterface.load_one">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_one" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_one" title="Link to this definition">#</a></dt>
 <dd><p>Loads a connection given the connection and channel id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1570,7 +1868,7 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ConnectionRepositoryInterface.persist">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.persist" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.persist" title="Link to this definition">#</a></dt>
 <dd><p>Persists a connection and assign it to a channel.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1583,14 +1881,46 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.interfaces.ConnectionRepositoryInterface.persist_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connections</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.persist_many" title="Link to this definition">#</a></dt>
+<dd><p>Persists connections and assigns them to a channel. If it fails or is cancelled, part of it may have been done:
+what is stored must still be found by <a class="reference internal" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_ids" title="eric_sse.interfaces.ConnectionRepositoryInterface.load_ids"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load_ids()</span></code></a>, or it could never be deleted.
+Calls <a class="reference internal" href="#eric_sse.interfaces.ConnectionRepositoryInterface.persist" title="eric_sse.interfaces.ConnectionRepositoryInterface.persist"><code class="xref py py-meth docutils literal notranslate"><span class="pre">persist()</span></code></a> for each one: override it if they can be written together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>connections</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference internal" href="entities.html#eric_sse.connection.Connection" title="eric_sse.connection.Connection"><em>Connection</em></a><em>]</em>)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ConnectionRepositoryInterface.delete">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.delete" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.delete" title="Link to this definition">#</a></dt>
 <dd><p>Deletes a connection given the connection and channel id it belongs to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
 <li><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.interfaces.ConnectionRepositoryInterface.delete_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connection_ids</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ConnectionRepositoryInterface.delete_many" title="Link to this definition">#</a></dt>
+<dd><p>Deletes connections of a channel. If it fails or is cancelled, part of it may have been done: <a class="reference internal" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_ids" title="eric_sse.interfaces.ConnectionRepositoryInterface.load_ids"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load_ids()</span></code></a>
+must still find the connections that are not completely deleted.
+Calls <a class="reference internal" href="#eric_sse.interfaces.ConnectionRepositoryInterface.delete" title="eric_sse.interfaces.ConnectionRepositoryInterface.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> for each one: override it if they can be deleted together.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>connection_ids</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -1611,30 +1941,30 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ChannelRepositoryInterface.load_all">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_all</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.load_all" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_all</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.load_all" title="Link to this definition">#</a></dt>
 <dd><p>Loads all channels</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<em>C</em>]</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<em>C</em>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ChannelRepositoryInterface.load_ids">
-<span class="sig-name descname"><span class="pre">load_ids</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.load_ids" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_ids</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.load_ids" title="Link to this definition">#</a></dt>
 <dd><p>Ids of all channels. Loads the channels: override it if ids can be read alone.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><em>Iterable</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ChannelRepositoryInterface.load_one">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.load_one" title="Link to this definition">#</a></dt>
-<dd><p>Loads a channel given its it</p>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">load_one</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.load_one" title="Link to this definition">#</a></dt>
+<dd><p>Loads a channel given its id</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
@@ -1647,7 +1977,7 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ChannelRepositoryInterface.persist">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.persist" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">persist</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.persist" title="Link to this definition">#</a></dt>
 <dd><p>Persists a channel</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1658,8 +1988,8 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.interfaces.ChannelRepositoryInterface.delete">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.delete" title="Link to this definition">#</a></dt>
-<dd><p>Deletes a channel given its it</p>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.interfaces.ChannelRepositoryInterface.delete" title="Link to this definition">#</a></dt>
+<dd><p>Deletes a channel given its id</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>channel_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
@@ -1750,29 +2080,41 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-eric_sse.repository">Base repositories</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository._KeyedLocks"><code class="docutils literal notranslate"><span class="pre">_KeyedLocks</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository._KeyedLocks.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository._KeyedLocks.of"><code class="docutils literal notranslate"><span class="pre">of()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository._KeyedLocks.wait_free"><code class="docutils literal notranslate"><span class="pre">wait_free()</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage"><code class="docutils literal notranslate"><span class="pre">KvStorage</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.fetch_by_prefix"><code class="docutils literal notranslate"><span class="pre">fetch_by_prefix()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.upsert"><code class="docutils literal notranslate"><span class="pre">upsert()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.upsert_many"><code class="docutils literal notranslate"><span class="pre">upsert_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.fetch_one"><code class="docutils literal notranslate"><span class="pre">fetch_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.fetch_many"><code class="docutils literal notranslate"><span class="pre">fetch_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvStorage.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage"><code class="docutils literal notranslate"><span class="pre">InMemoryStorage</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.fetch_by_prefix"><code class="docutils literal notranslate"><span class="pre">fetch_by_prefix()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.upsert"><code class="docutils literal notranslate"><span class="pre">upsert()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.upsert_many"><code class="docutils literal notranslate"><span class="pre">upsert_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.fetch_one"><code class="docutils literal notranslate"><span class="pre">fetch_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.InMemoryStorage.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage"><code class="docutils literal notranslate"><span class="pre">PrefixedStorage</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.fetch_by_prefix"><code class="docutils literal notranslate"><span class="pre">fetch_by_prefix()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.upsert"><code class="docutils literal notranslate"><span class="pre">upsert()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.upsert_many"><code class="docutils literal notranslate"><span class="pre">upsert_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.fetch_one"><code class="docutils literal notranslate"><span class="pre">fetch_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.fetch_many"><code class="docutils literal notranslate"><span class="pre">fetch_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.PrefixedStorage.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository"><code class="docutils literal notranslate"><span class="pre">KvListenerRepository</span></code></a><ul class="nav section-nav flex-column">
@@ -1781,7 +2123,9 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.load_many"><code class="docutils literal notranslate"><span class="pre">load_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvListenerRepository.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository"><code class="docutils literal notranslate"><span class="pre">KvQueueRepository</span></code></a><ul class="nav section-nav flex-column">
@@ -1790,7 +2134,9 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.load_many"><code class="docutils literal notranslate"><span class="pre">load_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.KvQueueRepository.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ChannelRepository"><code class="docutils literal notranslate"><span class="pre">ChannelRepository</span></code></a><ul class="nav section-nav flex-column">
@@ -1812,7 +2158,9 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.load_all"><code class="docutils literal notranslate"><span class="pre">load_all()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.load_one"><code class="docutils literal notranslate"><span class="pre">load_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.repository.ConnectionRepository.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -1823,7 +2171,9 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.load_many"><code class="docutils literal notranslate"><span class="pre">load_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.QueueRepositoryInterface.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface"><code class="docutils literal notranslate"><span class="pre">ListenerRepositoryInterface</span></code></a><ul class="nav section-nav flex-column">
@@ -1831,7 +2181,9 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.load_many"><code class="docutils literal notranslate"><span class="pre">load_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ListenerRepositoryInterface.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface"><code class="docutils literal notranslate"><span class="pre">ConnectionRepositoryInterface</span></code></a><ul class="nav section-nav flex-column">
@@ -1841,7 +2193,9 @@ Calls <a class="reference internal" href="#eric_sse.interfaces.ListenerRepositor
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_all"><code class="docutils literal notranslate"><span class="pre">load_all()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.load_one"><code class="docutils literal notranslate"><span class="pre">load_one()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.persist"><code class="docutils literal notranslate"><span class="pre">persist()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.persist_many"><code class="docutils literal notranslate"><span class="pre">persist_many()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ConnectionRepositoryInterface.delete_many"><code class="docutils literal notranslate"><span class="pre">delete_many()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.interfaces.ChannelRepositoryInterface"><code class="docutils literal notranslate"><span class="pre">ChannelRepositoryInterface</span></code></a><ul class="nav section-nav flex-column">

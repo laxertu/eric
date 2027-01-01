@@ -61,9 +61,12 @@ Mean time per call, in seconds. 0 if there were no calls.
 
 Bases: [`Queue`](entities.md#eric_sse.queues.Queue)[[`MIn`](entities.md#eric_sse.message.MIn), [`MOut`](entities.md#eric_sse.message.MOut)]
 
-Wraps a queue and profiles its `push()`, [`pop()`](#eric_sse.profiling.ProfiledQueue.pop) and [`wait_pop()`](#eric_sse.profiling.ProfiledQueue.wait_pop). [`push_async()`](#eric_sse.profiling.ProfiledQueue.push_async) counts as a push.
+Wraps a queue and profiles its [`push()`](#eric_sse.profiling.ProfiledQueue.push) and [`pop()`](#eric_sse.profiling.ProfiledQueue.pop).
 
-Times include waiting: a [`wait_pop()`](#eric_sse.profiling.ProfiledQueue.wait_pop) or a [`pop()`](#eric_sse.profiling.ProfiledQueue.pop) with a timeout lasts until a message arrives,
+Each message of a [`push_to_many()`](#eric_sse.profiling.ProfiledQueue.push_to_many), e.g. in a broadcast, counts as a push. Queues are pushed together, so the time
+of the call is divided equally among its messages.
+
+Times include waiting: a [`pop()`](#eric_sse.profiling.ProfiledQueue.pop) with a timeout lasts until a message arrives,
 or the timeout expires. Empty pops raising a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) are counted too.
 
 * **Parameters:**
@@ -84,56 +87,54 @@ or the timeout expires. Empty pops raising a [`NoMessagesException`](exceptions.
 
 The profiled queue.
 
-<a id="eric_sse.profiling.ProfiledQueue.push_async"></a>
+<a id="eric_sse.profiling.ProfiledQueue.push"></a>
 
-#### *async* push_async(message)
+#### *async* push(message)
 
-Pushes a message without blocking the event loop.
-
-The default implementation runs `push()` in a worker thread. Override it with a native async push when
-possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
-them redefines `push()`, it must redefine this method too.
-
-If it is cancelled, the message may have been pushed or not.
+Adds a message. If it is cancelled, the message may have been pushed or not.
 
 * **Parameters:**
   **message** ([*MIn*](entities.md#eric_sse.message.MIn))
 * **Return type:**
   None
 
+<a id="eric_sse.profiling.ProfiledQueue.push_to_many"></a>
+
+#### *async classmethod* push_to_many(pushes)
+
+Pushes each message to its queue, for backends that can do it in fewer calls, e.g. in a single round trip.
+
+Queues that don’t override it are pushed one by one, with [`push()`](#eric_sse.profiling.ProfiledQueue.push). Broadcasts call it once per class,
+with all the queues of that class. Subclasses inherit the override: if one of them redefines [`push()`](#eric_sse.profiling.ProfiledQueue.push), it
+must redefine this method too.
+
+If it is cancelled, each message may have been pushed or not.
+
+* **Parameters:**
+  **pushes** ([*Sequence*](https://docs.python.org/3/library/typing.html#typing.Sequence) *[*[*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*ProfiledQueue*](#eric_sse.profiling.ProfiledQueue) *[*[*MIn*](entities.md#eric_sse.message.MIn) *,* [*MOut*](entities.md#eric_sse.message.MOut) *]* *,* [*MIn*](entities.md#eric_sse.message.MIn) *]* *]*) – Pairs of queue and message. Queues are instances of this very class.
+* **Returns:**
+  The error of each push, in the same order, or None if it succeeded. An error must not stop the others.
+* **Return type:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Exception](https://docs.python.org/3/builtins/exceptions.html#Exception) | None]
+
 <a id="eric_sse.profiling.ProfiledQueue.pop"></a>
 
-#### pop(timeout=0)
+#### *async* pop(timeout=0)
 
 Next message from the queue.
 
+If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
+helps with it, see `SqliteQueue` in `examples/tutorial_kv_storage.py`.
+
 * **Parameters:**
-  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message. With 0 it returns immediately.
+  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.
 * **Return type:**
   [*MOut*](entities.md#eric_sse.message.MOut)
 
 Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) if no message is available, after waiting
 **timeout** seconds.
-
-<a id="eric_sse.profiling.ProfiledQueue.wait_pop"></a>
-
-#### *async* wait_pop(timeout)
-
-Waits for the next message without blocking the event loop.
-
-The default implementation runs [`pop()`](#eric_sse.profiling.ProfiledQueue.pop) with **timeout** in a worker thread, so it takes one thread
-per waiting call. Override it with a native async wait when possible.
-
-Cancelling it doesn’t stop that thread, that keeps waiting until **timeout**. If it gets a message, it puts it
-back with `push()`, so at the end of the queue. Override this method if `push()` doesn’t accept what
-[`pop()`](#eric_sse.profiling.ProfiledQueue.pop) returns.
-
-* **Parameters:**
-  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message.
-* **Return type:**
-  [*MOut*](entities.md#eric_sse.message.MOut)
-
-Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) if no message arrives within **timeout**.
 
 <a id="eric_sse.profiling.ProfiledListener"></a>
 
@@ -141,9 +142,13 @@ Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesExce
 
 Bases: [`MessageQueueListener`](entities.md#eric_sse.listener.MessageQueueListener)[[`M`](entities.md#eric_sse.message.M)]
 
-Wraps a listener and profiles its [`on_message()`](#eric_sse.profiling.ProfiledListener.on_message).
+Wraps a listener and profiles its [`on_message()`](#eric_sse.profiling.ProfiledListener.on_message), and its processing of messages if it is a
+[`DataProcessingListener`](prefabs.md#eric_sse.prefabs.DataProcessingListener).
 
 It delegates every other call to it.
+
+Processing is recorded where it runs: with a `ProcessPoolExecutor` that’s another process, so
+[`process_stats`](#eric_sse.profiling.ProfiledListener.process_stats) stays empty in this one.
 
 * **Parameters:**
   **listener** ([*MessageQueueListener*](entities.md#eric_sse.listener.MessageQueueListener)) – The profiled listener.
@@ -163,11 +168,49 @@ It delegates every other call to it.
 
 The profiled listener.
 
+<a id="eric_sse.profiling.ProfiledListener.on_message_stats"></a>
+
+#### *property* on_message_stats *: [CallStats](#eric_sse.profiling.CallStats)*
+
+Times include what [`on_message()`](#eric_sse.profiling.ProfiledListener.on_message) awaits.
+
+<a id="eric_sse.profiling.ProfiledListener.process_stats"></a>
+
+#### *property* process_stats *: [CallStats](#eric_sse.profiling.CallStats)*
+
+Messages processed by [`process_queue()`](prefabs.md#eric_sse.prefabs.DataProcessingChannel.process_queue).
+
 <a id="eric_sse.profiling.ProfiledListener.on_message"></a>
 
-#### on_message(msg)
+#### *async* on_message(msg)
 
-Event handler. It executes when a message is delivered to client
+Event handler. The channel awaits it when a message is delivered, before returning the message to the client.
+
+It runs on the event loop: await what takes time, and run blocking code in a thread, e.g. with
+`asyncio.to_thread`. Meanwhile other connections go on, while the next messages of this one wait.
+
+* **Parameters:**
+  **msg** ([*M*](entities.md#eric_sse.message.M))
+* **Return type:**
+  None
+
+<a id="eric_sse.profiling.ProfiledListener.processor"></a>
+
+#### processor()
+
+Function [`process_queue()`](prefabs.md#eric_sse.prefabs.DataProcessingChannel.process_queue) runs in its executor for every message.
+
+Raises a TypeError by default, as only a [`DataProcessingListener`](prefabs.md#eric_sse.prefabs.DataProcessingListener) can process messages.
+A listener that wraps another one should delegate it, as [`ProfiledListener`](#eric_sse.profiling.ProfiledListener) does.
+
+* **Return type:**
+  [*Callable*](https://docs.python.org/3/library/typing.html#typing.Callable)[[[*M*](entities.md#eric_sse.message.M)], None]
+
+<a id="eric_sse.profiling.ProfiledListener.process"></a>
+
+#### process(msg)
+
+Processes a message with the wrapped listener. Public, as executors using processes look it up by name.
 
 * **Parameters:**
   **msg** ([*M*](entities.md#eric_sse.message.M))

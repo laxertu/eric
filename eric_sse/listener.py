@@ -1,4 +1,4 @@
-from typing import Any, Generic, TYPE_CHECKING
+from typing import Any, Callable, Generic, TYPE_CHECKING
 
 import eric_sse
 from eric_sse.message import M
@@ -16,7 +16,8 @@ class MessageQueueListener(Generic[M]):
     Generic on the type of messages it handles, e.g. ``MessageQueueListener[SignedMessage]``. Plain
     ``MessageQueueListener`` handles any message.
 
-    Optionally you can override on_message method if you need to inject code at message delivery time.
+    Optionally you can override :meth:`on_message` if you need to inject code at message delivery time.
+    To process messages in parallel, see :class:`~eric_sse.prefabs.DataProcessingListener`.
     """
 
     def __init__(self):
@@ -31,9 +32,25 @@ class MessageQueueListener(Generic[M]):
         """
         pass
 
-    def on_message(self, msg: M) -> None:
-        """Event handler. It executes when a message is delivered to client"""
+    async def on_message(self, msg: M) -> None:
+        """
+        Event handler. The channel awaits it when a message is delivered, before returning the message to the client.
+
+        It runs on the event loop: await what takes time, and run blocking code in a thread, e.g. with
+        ``asyncio.to_thread``. Meanwhile other connections go on, while the next messages of this one wait.
+        """
         pass
+
+    def processor(self) -> Callable[[M], None]:
+        """
+        Function :meth:`~eric_sse.prefabs.DataProcessingChannel.process_queue` runs in its executor for every message.
+
+        Raises a TypeError by default, as only a :class:`~eric_sse.prefabs.DataProcessingListener` can process messages.
+        A listener that wraps another one should delegate it, as :class:`~eric_sse.profiling.ProfiledListener` does.
+        """
+        raise TypeError(
+            f'{type(self).__name__} can not process messages: extend DataProcessingListener and implement process()'
+        )
 
     def start(self) -> None:
         self.__is_running = True

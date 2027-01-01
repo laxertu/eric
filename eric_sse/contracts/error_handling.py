@@ -1,5 +1,5 @@
 import logging
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Callable
 from unittest import IsolatedAsyncioTestCase
@@ -7,6 +7,7 @@ from unittest import IsolatedAsyncioTestCase
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.connection import Connection
 from eric_sse.entities import AbstractChannel
+from eric_sse.contracts.base import AsyncContract
 from eric_sse.exception import NoMessagesException
 from eric_sse.handlers import QueuingErrorHandler, ListenerErrorHandler
 from eric_sse.listener import MessageQueueListener
@@ -27,13 +28,13 @@ class Scenario:
 class BrokenErrorHandler(QueuingErrorHandler, ListenerErrorHandler):
     """Fails on every error, e.g. because the service it sends alerts to is down."""
 
-    def handle_push_error(self, connection_id, msg, exception):
+    async def handle_push_error(self, connection_id, msg, exception):
         raise ValueError('handler failed')
 
-    def handle_pop_error(self, connection_id, exception):
+    async def handle_pop_error(self, connection_id, exception):
         raise ValueError('handler failed')
 
-    def handle_on_message_error(self, connection_id, msg, exception):
+    async def handle_on_message_error(self, connection_id, msg, exception):
         raise ValueError('handler failed')
 
 
@@ -43,7 +44,7 @@ def subscribe(channel: AbstractChannel) -> Connection:
     return connection
 
 
-class ChannelErrorHandlingContract(ABC):
+class ChannelErrorHandlingContract(AsyncContract):
     """
     Use cases every channel class has to satisfy when queues and listeners fail.
 
@@ -89,7 +90,7 @@ class ChannelErrorHandlingContract(ABC):
         connection = subscribe(scenario.channel)
 
         with self.assertRaises(RuntimeError):
-            scenario.channel.dispatch(connection.id, Message(msg_type='test'))
+            await scenario.channel.dispatch(connection.id, Message(msg_type='test'))
 
         self.assertEqual([('push', connection.id, 'test', 'push failed')], scenario.queuing_errors.events)
 
@@ -100,14 +101,14 @@ class ChannelErrorHandlingContract(ABC):
         broken = Connection(listener=MessageQueueListener(), queue=BrokenQueue())
         channel.register_connection(broken)
 
-        channel.broadcast(Message(msg_type='test'))
+        await channel.broadcast(Message(msg_type='test'))
 
-        self.assertEqual('test', channel.deliver_next(healthy.id).type)
+        self.assertEqual('test', (await channel.wait_next(healthy.id, 0)).type)
         self.assertEqual([('push', broken.id, 'test', 'push failed')], scenario.queuing_errors.events)
 
     async def test_handler_can_remove_the_failing_connection_during_a_broadcast(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         class RemovesFailingConnection(QueuingErrorHandler):
-            def handle_push_error(self, connection_id, msg, exception):
+            async def handle_push_error(self, connection_id, msg, exception):
                 channel.remove_connection(connection_id)
 
         repository = self.create_builder().queuing_error_handler(RemovesFailingConnection()).build()
@@ -116,14 +117,14 @@ class ChannelErrorHandlingContract(ABC):
             channel.register_connection(Connection(listener=MessageQueueListener(), queue=BrokenQueue()))
         healthy = subscribe(channel)
 
-        channel.broadcast(Message(msg_type='test'))
+        await channel.broadcast(Message(msg_type='test'))
 
-        self.assertEqual('test', channel.deliver_next(healthy.id).type)
+        self.assertEqual('test', (await channel.wait_next(healthy.id, 0)).type)
         self.assertEqual([healthy], list(channel.get_connections()))
 
     async def test_handler_can_remove_other_connections_during_a_broadcast(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         class RemovesEveryConnection(QueuingErrorHandler):
-            def handle_push_error(self, connection_id, msg, exception):
+            async def handle_push_error(self, connection_id, msg, exception):
                 for connection in list(channel.get_connections()):
                     channel.remove_connection(connection.id)
 
@@ -133,7 +134,7 @@ class ChannelErrorHandlingContract(ABC):
             channel.register_connection(Connection(listener=MessageQueueListener(), queue=BrokenQueue()))
         subscribe(channel)
 
-        channel.broadcast(Message(msg_type='test'))
+        await channel.broadcast(Message(msg_type='test'))
 
         self.assertEqual([], list(channel.get_connections()))
 
@@ -142,12 +143,12 @@ class ChannelErrorHandlingContract(ABC):
         connection = subscribe(scenario.channel)
 
         with self.assertRaises(RuntimeError):
-            scenario.channel.deliver_next(connection.id)
+            await scenario.channel.wait_next(connection.id, 0)
         with self.assertRaises(RuntimeError):
             await scenario.channel.wait_next(connection.id, timeout=0.01)
 
         self.assertEqual(
-            [('pop', connection.id, 'pop failed'), ('pop', connection.id, 'wait_pop failed')],
+            [('pop', connection.id, 'pop failed')] * 2,
             scenario.queuing_errors.events
         )
 
@@ -157,7 +158,7 @@ class ChannelErrorHandlingContract(ABC):
 
         with self.assertNoLogs(level=logging.ERROR):
             with self.assertRaises(NoMessagesException):
-                scenario.channel.deliver_next(connection.id)
+                await scenario.channel.wait_next(connection.id, 0)
             with self.assertRaises(NoMessagesException):
                 await scenario.channel.wait_next(connection.id, timeout=0.01)
 
@@ -170,9 +171,9 @@ class ChannelErrorHandlingContract(ABC):
 
         with self.assertNoLogs(level=logging.ERROR):
             with self.assertRaises(RuntimeError):
-                channel.dispatch(connection.id, Message(msg_type='test'))
+                await channel.dispatch(connection.id, Message(msg_type='test'))
             with self.assertRaises(RuntimeError):
-                channel.deliver_next(connection.id)
+                await channel.wait_next(connection.id, 0)
             with self.assertRaises(RuntimeError):
                 await channel.wait_next(connection.id, timeout=0.01)
 
@@ -183,8 +184,8 @@ class ChannelErrorHandlingContract(ABC):
         channel.register_connection(Connection(listener=MessageQueueListener(), queue=BrokenQueue()))
 
         with self.assertLogs('eric_sse', level=logging.DEBUG) as logs:
-            channel.broadcast(Message(msg_type='test'))
-            channel.deliver_next(connection.id)
+            await channel.broadcast(Message(msg_type='test'))
+            await channel.wait_next(connection.id, 0)
 
         self.assertEqual(
             ['push failed', 'on_message failed'],
@@ -206,8 +207,8 @@ class ChannelErrorHandlingContract(ABC):
             connection.listener.stop()
             await stream.aclose()
 
-        self.assertEqual(['wait_pop failed'], [record.getMessage() for record in logs.records])
-        self.assertNotIn('wait_pop failed', str(event))
+        self.assertEqual(['pop failed'], [record.getMessage() for record in logs.records])
+        self.assertNotIn('pop failed', str(event))
 
     async def test_handlers_are_called_in_registration_order(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         calls = []
@@ -216,7 +217,7 @@ class ChannelErrorHandlingContract(ABC):
             def __init__(self, name):
                 self.name = name
 
-            def handle_push_error(self, connection_id, msg, exception):
+            async def handle_push_error(self, connection_id, msg, exception):
                 calls.append(self.name)
 
         repository = (
@@ -230,7 +231,7 @@ class ChannelErrorHandlingContract(ABC):
         connection = subscribe(channel)
 
         with self.assertRaises(RuntimeError):
-            channel.dispatch(connection.id, Message(msg_type='test'))
+            await channel.dispatch(connection.id, Message(msg_type='test'))
 
         self.assertEqual(['first', 'second'], calls)
 
@@ -250,9 +251,9 @@ class ChannelErrorHandlingContract(ABC):
         healthy = subscribe(channel)
 
         with self.assertLogs('eric_sse', level='ERROR') as logs:
-            channel.broadcast(Message(msg_type='test'))
+            await channel.broadcast(Message(msg_type='test'))
 
-        self.assertEqual('test', channel.deliver_next(healthy.id).type)
+        self.assertEqual('test', (await channel.wait_next(healthy.id, 0)).type)
         self.assertEqual([('push', broken.id, 'test', 'push failed')], queuing_errors.events)
         self.assertIn('BrokenErrorHandler', '\n'.join(logs.output))
         self.assertIn('handler failed', '\n'.join(logs.output))
@@ -264,9 +265,9 @@ class ChannelErrorHandlingContract(ABC):
         connection.listener.start()
 
         with self.assertRaisesRegex(RuntimeError, 'push failed'):
-            channel.dispatch(connection.id, Message(msg_type='test'))
+            await channel.dispatch(connection.id, Message(msg_type='test'))
         with self.assertRaisesRegex(RuntimeError, 'pop failed'):
-            channel.deliver_next(connection.id)
+            await channel.wait_next(connection.id, 0)
 
         self.assertEqual(['push', 'pop'], [event[0] for event in queuing_errors.events])
 
@@ -274,10 +275,10 @@ class ChannelErrorHandlingContract(ABC):
         channel, _, listener_errors = self._channel_with_a_broken_handler_first()
         connection = channel.register_listener(BrokenListener())
         connection.listener.start()
-        channel.dispatch(connection.id, Message(msg_type='first'))
-        channel.dispatch(connection.id, Message(msg_type='second'))
+        await channel.dispatch(connection.id, Message(msg_type='first'))
+        await channel.dispatch(connection.id, Message(msg_type='second'))
 
-        self.assertEqual('first', channel.deliver_next(connection.id).type)
+        self.assertEqual('first', (await channel.wait_next(connection.id, 0)).type)
         self.assertEqual('second', (await channel.wait_next(connection.id, timeout=0.01)).type)
         self.assertEqual(['first', 'second'], [event[2] for event in listener_errors.events])
 
@@ -285,10 +286,10 @@ class ChannelErrorHandlingContract(ABC):
         scenario = self._scenario(listeners=BrokenListener)
         channel = scenario.channel
         connection = subscribe(channel)
-        channel.dispatch(connection.id, Message(msg_type='first'))
-        channel.dispatch(connection.id, Message(msg_type='second'))
+        await channel.dispatch(connection.id, Message(msg_type='first'))
+        await channel.dispatch(connection.id, Message(msg_type='second'))
 
-        self.assertEqual('first', channel.deliver_next(connection.id).type)
+        self.assertEqual('first', (await channel.wait_next(connection.id, 0)).type)
         self.assertEqual('second', (await channel.wait_next(connection.id, timeout=0.01)).type)
         self.assertEqual(
             [('on_message', connection.id, 'first', 'on_message failed'), ('on_message', connection.id, 'second', 'on_message failed')],
@@ -305,39 +306,30 @@ class ChannelErrorHandlingContract(ABC):
         )
         channel = repository.create(self.channel_data())
         connection = subscribe(channel)
-        channel.dispatch(connection.id, Message(msg_type='test'))
+        await channel.dispatch(connection.id, Message(msg_type='test'))
 
-        self.assertEqual('test', channel.deliver_next(connection.id).type)
+        self.assertEqual('test', (await channel.wait_next(connection.id, 0)).type)
 
     async def test_queuing_errors_are_reported_on_created_and_loaded_channels(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         scenario = self._scenario(queues=BrokenQueue)
         repository, created = scenario.repository, scenario.channel
         connection = created.add_connection()
-        repository.persist(created)
+        await repository.persist(created)
 
-        for channel in (created, repository.load_one(created.id), next(iter(repository.load_all()))):
+        for channel in (created, await repository.load_one(created.id), next(iter(await repository.load_all()))):
             with self.assertRaises(RuntimeError):
-                channel.dispatch(connection.id, Message(msg_type='test'))
+                await channel.dispatch(connection.id, Message(msg_type='test'))
 
         self.assertEqual(3, len(scenario.queuing_errors.events))
 
     async def test_listener_errors_are_reported_on_loaded_channels(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
         scenario = self._scenario(listeners=BrokenListener)
         connection = scenario.channel.add_connection()
-        scenario.repository.persist(scenario.channel)
+        await scenario.repository.persist(scenario.channel)
 
-        loaded = scenario.repository.load_one(scenario.channel.id)
+        loaded = await scenario.repository.load_one(scenario.channel.id)
         loaded.get_connection(connection.id).listener.start()
-        loaded.dispatch(connection.id, Message(msg_type='test'))
+        await loaded.dispatch(connection.id, Message(msg_type='test'))
 
-        self.assertEqual('test', loaded.deliver_next(connection.id).type)
+        self.assertEqual('test', (await loaded.wait_next(connection.id, 0)).type)
         self.assertEqual([('on_message', connection.id, 'test', 'on_message failed')], scenario.listener_errors.events)
-
-    async def test_failed_async_push_is_reported_and_raised(self: 'ChannelErrorHandlingContract | IsolatedAsyncioTestCase'):
-        scenario = self._scenario(queues=BrokenQueue)
-        connection = subscribe(scenario.channel)
-
-        with self.assertRaises(RuntimeError):
-            await scenario.channel.dispatch_async(connection.id, Message(msg_type='test'))
-
-        self.assertEqual([('push', connection.id, 'test', 'push failed')], scenario.queuing_errors.events)

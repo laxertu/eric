@@ -188,7 +188,7 @@ class SocketServer:
         logger.info(f'received command {verb}')
 
         if verb == 'd':
-            self.cc.get(channel_id).dispatch(receiver_id, message)
+            await self.cc.get(channel_id).dispatch(receiver_id, message)
             yield SocketServer.ACK
 
         elif verb == 'c':
@@ -197,7 +197,7 @@ class SocketServer:
             yield channel.id
 
         elif verb == 'b':
-            self.cc.get(channel_id).broadcast(message)
+            await self.cc.get(channel_id).broadcast(message)
             yield SocketServer.ACK
 
         elif verb == 'r':

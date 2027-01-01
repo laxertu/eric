@@ -1,0 +1,718 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Upgrading to 4.0 &#8212; eric-sse  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/sphinx-book-theme.css?v=4418a689" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
+
+    <script src="_static/documentation_options.js?v=9eb32ce0"></script>
+    <script src="_static/doctools.js?v=9bcbadda"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'upgrading_4';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Changelog" href="changelog.html" />
+    <link rel="prev" title="Developers section" href="devs.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search..."
+         aria-label="Search..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+    
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">eric-sse  documentation</p>
+  
+</a></div>
+        <div class="sidebar-primary-item">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button></div>
+        <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
+    <div class="bd-toc-item navbar-nav active">
+        <ul class="current nav bd-sidenav">
+<li class="toctree-l1 has-children"><a class="reference internal" href="docs.html">Guide</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="persistence.html">Persistence</a></li>
+
+<li class="toctree-l2"><a class="reference internal" href="error_handling.html">Error handling</a></li>
+
+<li class="toctree-l2 has-children"><a class="reference internal" href="queuing_patterns.html">Queuing patterns</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="dead_letter.html">Dead Letter</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reliable_queue.html">Reliable Queue</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2"><a class="reference internal" href="contracts.html">Verifying custom implementations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="howto_repository.html">How to test a custom channel repository</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="tutorials.html">Tutorials</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_in_memory.html">In-memory application</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial_kv_storage.html">Persistence with a custom KvStorage</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="class_reference.html">Class reference</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="reference/entities.html">Entities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/prefabs.html">Prefabs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Upgrading to 4.0</a></li>
+<li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
+</ul>
+
+    </div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+
+<div class="sbt-scroll-pixel-helper"></div>
+
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item"><button class="sidebar-toggle primary-toggle btn btn-sm" title="Toggle primary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <span class="fa-solid fa-bars"></span>
+</button></div>
+      
+    </div>
+  
+  
+    <div class="header-article-items__end">
+      
+        <div class="header-article-item">
+
+<div class="article-header-buttons">
+
+
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/laxertu/eric" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/laxertu/eric/issues/new?title=Issue%20on%20page%20%2Fupgrading_4.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="toggleFullScreen()"
+  class="btn btn-sm btn-fullscreen-button pst-navbar-icon"
+  title="Fullscreen mode"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-expand"></i>
+  </span>
+
+</button>
+
+
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <i class="fa-solid fa-magnifying-glass fa-lg"></i>
+</button>
+<button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <span class="fa-solid fa-list"></span>
+</button>
+</div></div>
+      
+    </div>
+  
+</div>
+</div>
+              
+              
+
+<div id="jb-print-docs-body" class="onlyprint">
+    <h1>Upgrading to 4.0</h1>
+    <!-- Table of contents -->
+    <div id="print-main-content">
+        <div id="jb-print-toc">
+            
+            <div>
+                <h2> Contents </h2>
+            </div>
+            <nav aria-label="Page">
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-fails-silently">What fails silently</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#steps">Steps</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#all-the-changes">All the changes</a></li>
+</ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="upgrading-to-4-0">
+<h1>Upgrading to 4.0<a class="headerlink" href="#upgrading-to-4-0" title="Link to this heading">#</a></h1>
+<p>In version 4, everything that may wait for a backend is async. There is one version of each method, and one rule: <strong>if you
+await it, it may wait for a backend; if it is a plain method, it never does.</strong></p>
+<p>For most applications, upgrading means adding <code class="docutils literal notranslate"><span class="pre">await</span></code> and <code class="docutils literal notranslate"><span class="pre">async</span></code>. Steps 1, 2 and 7 are for everybody. Skip the others if
+you don’t use what they are about. Channels stored with version 3.2 can be loaded: the format hasn’t changed.</p>
+<p>There is one exception: a stored <a class="reference internal" href="reference/profiling.html#eric_sse.profiling.ProfiledListener" title="eric_sse.profiling.ProfiledListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">ProfiledListener</span></code></a> whose listener is now a
+<a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a> (step 3). Messages are processed, but each one reports an
+<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>. Register a new <code class="docutils literal notranslate"><span class="pre">ProfiledListener</span></code> and persist the channel again.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p><strong>eric-redis-queues and eric-api don’t support version 4 yet.</strong> If you use them, stay on version 3 for now:
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;eric-sse&lt;4&quot;</span></code>. The documentation of version 3 is in the
+<a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">archive</a>.</p>
+</div>
+<section id="what-fails-silently">
+<h2>What fails silently<a class="headerlink" href="#what-fails-silently" title="Link to this heading">#</a></h2>
+<p>Most mistakes raise an error at once. These don’t:</p>
+<ul class="simple">
+<li><p><strong>A call without its</strong> <code class="docutils literal notranslate"><span class="pre">await</span></code> <strong>does nothing.</strong> The message is not sent, or the channel is not stored, and Python only
+shows a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning:</span> <span class="pre">coroutine</span> <span class="pre">...</span> <span class="pre">was</span> <span class="pre">never</span> <span class="pre">awaited</span></code>. <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">queue.ack(message_id):</span></code> is always true, and acknowledges
+nothing.</p></li>
+<li><p><strong>Calls in a thread do nothing either.</strong> <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">asyncio.to_thread(channel.broadcast,</span> <span class="pre">message)</span></code>, recommended for version 3
+with remote backends, must become <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">channel.broadcast(message)</span></code>.</p></li>
+<li><p><strong>A plain</strong> <code class="docutils literal notranslate"><span class="pre">on_message</span></code> <strong>runs, but then every message is reported as a listener error.</strong> The same happens with error
+handlers: they run, and are logged as failed.</p></li>
+</ul>
+<p>Step 7 shows how to find the first two with your tests. For the last one, search your code for <code class="docutils literal notranslate"><span class="pre">def</span> <span class="pre">on_message</span></code> and
+<code class="docutils literal notranslate"><span class="pre">def</span> <span class="pre">handle_</span></code> without <code class="docutils literal notranslate"><span class="pre">async</span></code>.</p>
+</section>
+<section id="steps">
+<h2>Steps<a class="headerlink" href="#steps" title="Link to this heading">#</a></h2>
+<p><strong>1. Await what sends, delivers and stores</strong></p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Before</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">notify</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">connection_id</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+    <span class="n">channel</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
+    <span class="n">channel</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+    <span class="n">received</span> <span class="o">=</span> <span class="n">channel</span><span class="o">.</span><span class="n">deliver_next</span><span class="p">(</span><span class="n">connection_id</span><span class="p">)</span>
+
+    <span class="n">repository</span><span class="o">.</span><span class="n">persist</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
+    <span class="n">channel</span> <span class="o">=</span> <span class="n">repository</span><span class="o">.</span><span class="n">load_one</span><span class="p">(</span><span class="n">channel</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+
+<span class="c1"># After</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">notify</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">connection_id</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+    <span class="k">await</span> <span class="n">channel</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
+    <span class="k">await</span> <span class="n">channel</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+    <span class="n">received</span> <span class="o">=</span> <span class="k">await</span> <span class="n">channel</span><span class="o">.</span><span class="n">wait_next</span><span class="p">(</span><span class="n">connection_id</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+
+    <span class="k">await</span> <span class="n">repository</span><span class="o">.</span><span class="n">persist</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
+    <span class="n">channel</span> <span class="o">=</span> <span class="k">await</span> <span class="n">repository</span><span class="o">.</span><span class="n">load_one</span><span class="p">(</span><span class="n">channel</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">dispatch_async</span></code> is now <code class="docutils literal notranslate"><span class="pre">dispatch</span></code>. <code class="docutils literal notranslate"><span class="pre">add_connection</span></code>, <code class="docutils literal notranslate"><span class="pre">remove_connection</span></code>, <code class="docutils literal notranslate"><span class="pre">listener.start()</span></code>, <code class="docutils literal notranslate"><span class="pre">listener.stop()</span></code>
+and <code class="docutils literal notranslate"><span class="pre">repository.create()</span></code> are still plain methods.</p>
+<p>Channel hooks are plain too, so they can’t await a <code class="docutils literal notranslate"><span class="pre">dispatch</span></code>. If your <code class="docutils literal notranslate"><span class="pre">on_connection_added</span></code> sends a message, send it
+after <code class="docutils literal notranslate"><span class="pre">add_connection</span></code> returns instead.</p>
+<p><strong>2. Make listeners and error handlers async</strong></p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Before</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyListener</span><span class="p">(</span><span class="n">MessageQueueListener</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">on_message</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
+        <span class="n">save</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+<span class="c1"># After</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyListener</span><span class="p">(</span><span class="n">MessageQueueListener</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_message</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">save</span><span class="p">,</span> <span class="n">msg</span><span class="p">)</span>  <span class="c1"># Or just save(msg), if it doesn't block</span>
+</pre></div>
+</div>
+<p>Do the same with <code class="docutils literal notranslate"><span class="pre">handle_push_error</span></code>, <code class="docutils literal notranslate"><span class="pre">handle_pop_error</span></code> and <code class="docutils literal notranslate"><span class="pre">handle_on_message_error</span></code>, and await <code class="docutils literal notranslate"><span class="pre">super()</span></code> if you call
+it.</p>
+<p><strong>3. Move the work of</strong> <code class="docutils literal notranslate"><span class="pre">process_queue</span></code> <strong>to</strong> <code class="docutils literal notranslate"><span class="pre">process</span></code></p>
+<p>Only if you use <a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingChannel" title="eric_sse.prefabs.DataProcessingChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingChannel</span></code></a>. <code class="docutils literal notranslate"><span class="pre">process</span></code> is a plain method, as it runs in an executor:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Before</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Worker</span><span class="p">(</span><span class="n">MessageQueueListener</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">on_message</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
+        <span class="n">heavy_work</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+<span class="c1"># After</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Worker</span><span class="p">(</span><span class="n">DataProcessingListener</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">process</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
+        <span class="n">heavy_work</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><strong>4. Send from other threads through the event loop</strong></p>
+<p><a class="reference internal" href="reference/entities.html#eric_sse.queues.InMemoryQueue" title="eric_sse.queues.InMemoryQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryQueue</span></code></a> is not thread-safe any more:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Before, in another thread</span>
+<span class="n">channel</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
+
+<span class="c1"># After. loop is the one where the channel is used</span>
+<span class="n">asyncio</span><span class="o">.</span><span class="n">run_coroutine_threadsafe</span><span class="p">(</span><span class="n">channel</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">message</span><span class="p">),</span> <span class="n">loop</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><strong>5. Update your own queues and storages</strong></p>
+<p>A queue has two required methods instead of up to four:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Before</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyQueue</span><span class="p">(</span><span class="n">Queue</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">push</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span> <span class="o">...</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">push_async</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span> <span class="o">...</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span> <span class="o">...</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">wait_pop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">timeout</span><span class="p">):</span> <span class="o">...</span>
+
+<span class="c1"># After</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyQueue</span><span class="p">(</span><span class="n">Queue</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">push</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span> <span class="o">...</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span> <span class="o">...</span>
+</pre></div>
+</div>
+<p>Make all the methods of a <a class="reference internal" href="reference/persistence.html#eric_sse.repository.KvStorage" title="eric_sse.repository.KvStorage"><code class="xref py py-class docutils literal notranslate"><span class="pre">KvStorage</span></code></a> <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> too. <code class="docutils literal notranslate"><span class="pre">fetch_by_prefix</span></code> must return a list.</p>
+<p>The library no longer runs your blocking code in threads. If your client blocks, read <a class="reference internal" href="docs.html#writing-a-backend"><span class="std std-ref">Writing a queue or a storage</span></a> first:
+<code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code> alone is not enough.</p>
+<p><strong>6. Run contracts with</strong> <code class="docutils literal notranslate"><span class="pre">IsolatedAsyncioTestCase</span></code></p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Before</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">TestCase</span><span class="p">):</span> <span class="o">...</span>
+
+<span class="c1"># After</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">IsolatedAsyncioTestCase</span><span class="p">):</span> <span class="o">...</span>
+</pre></div>
+</div>
+<p><strong>7. Look for forgotten awaits</strong></p>
+<p>Run your tests so that a forgotten <code class="docutils literal notranslate"><span class="pre">await</span></code> makes them fail:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pytest</span> <span class="o">-</span><span class="n">W</span> <span class="n">error</span><span class="p">::</span><span class="ne">RuntimeWarning</span> <span class="o">-</span><span class="n">W</span> <span class="n">error</span><span class="p">::</span><span class="n">pytest</span><span class="o">.</span><span class="n">PytestUnraisableExceptionWarning</span>
+</pre></div>
+</div>
+<p>Both options are needed. With the first one alone pytest shows a warning, but tests pass. With <code class="docutils literal notranslate"><span class="pre">unittest</span></code>, tests
+pass in any case: search their output for <code class="docutils literal notranslate"><span class="pre">was</span> <span class="pre">never</span> <span class="pre">awaited</span></code>.</p>
+</section>
+<section id="all-the-changes">
+<h2>All the changes<a class="headerlink" href="#all-the-changes" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Before</p></th>
+<th class="head"><p>Now</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Channels and listeners</strong></p></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">channel.dispatch(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">channel.broadcast(...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">await</span></code> them</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">channel.dispatch_async(...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">channel.dispatch(...)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">channel.deliver_next(id)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">channel.wait_next(id,</span> <span class="pre">0)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">broadcast</span></code> calls <code class="docutils literal notranslate"><span class="pre">before_dispatch</span></code> for each connection just before its push</p></td>
+<td><p>It calls it for all of them before the first push</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">def</span> <span class="pre">on_message</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span> <span class="pre">on_message</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_message</span></code> used by <code class="docutils literal notranslate"><span class="pre">process_queue</span></code></p></td>
+<td><p>Extend <code class="docutils literal notranslate"><span class="pre">DataProcessingListener</span></code> and implement <code class="docutils literal notranslate"><span class="pre">process</span></code>. Other listeners raise a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">process_queue</span></code> takes all the messages from the queue at once</p></td>
+<td><p>At most <code class="docutils literal notranslate"><span class="pre">max_workers</span></code> at a time: if you stop early, the others stay in the queue</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listener.dispatch_to(...)</span></code> in distributed applications</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">await</span></code> it. Actions are still plain functions</p></td>
+</tr>
+<tr class="row-odd"><td><p>A stream goes on after its connection is replaced by another one with the same id</p></td>
+<td><p>It ends with an <code class="docutils literal notranslate"><span class="pre">InvalidConnectionException</span></code>, and so does <code class="docutils literal notranslate"><span class="pre">process_queue</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_message</span></code> can’t be interrupted</p></td>
+<td><p>A client that leaves cancels it, and its message is lost unless the queue is a <code class="docutils literal notranslate"><span class="pre">ReliableQueue</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_pop_next</span></code> and <code class="docutils literal notranslate"><span class="pre">_on_listener_error</span></code>, for channel subclasses</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">await</span></code> them</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Error handlers</strong></p></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">def</span> <span class="pre">handle_push_error</span></code>, <code class="docutils literal notranslate"><span class="pre">handle_pop_error</span></code>, <code class="docutils literal notranslate"><span class="pre">handle_on_message_error</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DeadLetterHandler._dead_letter</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Queues</strong></p></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Queue.push</span></code>, <code class="docutils literal notranslate"><span class="pre">pop</span></code> and <code class="docutils literal notranslate"><span class="pre">push_to_many</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Queue.push_async</span></code>, <code class="docutils literal notranslate"><span class="pre">Queue.wait_pop</span></code></p></td>
+<td><p>Removed: use <code class="docutils literal notranslate"><span class="pre">push</span></code> and <code class="docutils literal notranslate"><span class="pre">pop(timeout)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">InMemoryQueue</span></code> used from several threads</p></td>
+<td><p>Not thread-safe: use <code class="docutils literal notranslate"><span class="pre">asyncio.run_coroutine_threadsafe</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ReliableQueue</span></code>: <code class="docutils literal notranslate"><span class="pre">ack</span></code>, <code class="docutils literal notranslate"><span class="pre">nack</span></code>, <code class="docutils literal notranslate"><span class="pre">requeue_expired</span></code>, <code class="docutils literal notranslate"><span class="pre">in_flight</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">await</span></code> them</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ReliableQueue.pop</span></code> looks for expired messages every time</p></td>
+<td><p>At most once per second, or per <code class="docutils literal notranslate"><span class="pre">visibility_timeout</span></code> if it’s shorter: call <code class="docutils literal notranslate"><span class="pre">requeue_expired()</span></code> to do it at once</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Persistence</strong></p></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>Methods of <code class="docutils literal notranslate"><span class="pre">KvStorage</span></code> and of all the repositories, except <code class="docutils literal notranslate"><span class="pre">create</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">load_all</span></code>, <code class="docutils literal notranslate"><span class="pre">load_ids</span></code> and <code class="docutils literal notranslate"><span class="pre">fetch_by_prefix</span></code> return an iterable</p></td>
+<td><p>They return a list</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Profiling</strong></p></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ProfiledQueue.wait_pop_stats</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pop_stats</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ProfiledListener.on_message_stats</span></code>, for processed messages</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">process_stats</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Contracts</strong></p></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>Mixed with <code class="docutils literal notranslate"><span class="pre">TestCase</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">IsolatedAsyncioTestCase</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>What’s new is in the <a class="reference internal" href="changelog.html"><span class="doc">Changelog</span></a>.</p>
+</section>
+</section>
+
+
+                </article>
+              
+
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="devs.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Developers section</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="changelog.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Changelog</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item"><div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> Contents
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-fails-silently">What fails silently</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#steps">Steps</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#all-the-changes">All the changes</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+<div class="bd-footer-content__inner container">
+  
+  <div class="footer-item">
+    
+<p class="component-author">
+By Luca Stretti
+</p>
+
+  </div>
+  
+  <div class="footer-item">
+    
+
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+</div>
+          </footer>
+        
+
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
+
+  <footer class="bd-footer">
+  </footer>
+  </body>
+</html>

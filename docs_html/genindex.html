@@ -209,13 +209,16 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -400,9 +403,11 @@
 <h2 id="_">_</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.__init__">__init__() (AbstractChannel method)</a>
+      <li><a href="reference/persistence.html#eric_sse.repository._KeyedLocks.__init__">__init__() (_KeyedLocks method)</a>
 
       <ul>
+        <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.__init__">(AbstractChannel method)</a>
+</li>
         <li><a href="reference/profiling.html#eric_sse.profiling.CallStats.__init__">(CallStats method)</a>
 </li>
         <li><a href="reference/prefabs.html#eric_sse.servers.ChannelContainer.__init__">(ChannelContainer method)</a>
@@ -468,7 +473,11 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/persistence.html#eric_sse.repository.ConnectionRepository._channel_prefix">_channel_prefix() (ConnectionRepository static method)</a>
 </li>
+      <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel._check_registered">_check_registered() (AbstractChannel method)</a>
+</li>
       <li><a href="reference/queue_patterns.html#eric_sse.queue_patterns.DeadLetterHandler._dead_letter">_dead_letter() (DeadLetterHandler method)</a>
+</li>
+      <li><a href="reference/persistence.html#eric_sse.repository._KeyedLocks">_KeyedLocks (class in eric_sse.repository)</a>
 </li>
       <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel._on_listener_error">_on_listener_error() (AbstractChannel method)</a>
 </li>
@@ -626,6 +635,8 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/prefabs.html#eric_sse.prefabs.DataProcessingChannel">DataProcessingChannel (class in eric_sse.prefabs)</a>
 </li>
+      <li><a href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener">DataProcessingListener (class in eric_sse.prefabs)</a>
+</li>
       <li><a href="reference/queue_patterns.html#eric_sse.queue_patterns.DeadLetter">DeadLetter (class in eric_sse.queue_patterns)</a>
 </li>
       <li><a href="reference/queue_patterns.html#eric_sse.queue_patterns.DeadLetterHandler">DeadLetterHandler (class in eric_sse.queue_patterns)</a>
@@ -656,8 +667,26 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.deliver_next">deliver_next() (AbstractChannel method)</a>
+      <li><a href="reference/persistence.html#eric_sse.repository.ConnectionRepository.delete_many">delete_many() (ConnectionRepository method)</a>
+
+      <ul>
+        <li><a href="reference/persistence.html#eric_sse.interfaces.ConnectionRepositoryInterface.delete_many">(ConnectionRepositoryInterface method)</a>
 </li>
+        <li><a href="reference/persistence.html#eric_sse.repository.InMemoryStorage.delete_many">(InMemoryStorage method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.repository.KvListenerRepository.delete_many">(KvListenerRepository method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.repository.KvQueueRepository.delete_many">(KvQueueRepository method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.repository.KvStorage.delete_many">(KvStorage method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.interfaces.ListenerRepositoryInterface.delete_many">(ListenerRepositoryInterface method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.repository.PrefixedStorage.delete_many">(PrefixedStorage method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.interfaces.QueueRepositoryInterface.delete_many">(QueueRepositoryInterface method)</a>
+</li>
+      </ul></li>
       <li><a href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableMessage.deliveries">deliveries (ReliableMessage property)</a>
 </li>
       <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.dispatch">dispatch() (AbstractChannel method)</a>
@@ -666,8 +695,6 @@
         <li><a href="reference/prefabs.html#eric_sse.clients.SocketClient.dispatch">(SocketClient method)</a>
 </li>
       </ul></li>
-      <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.dispatch_async">dispatch_async() (AbstractChannel method)</a>
-</li>
       <li><a href="reference/prefabs.html#eric_sse.prefabs.SimpleDistributedApplicationListener.dispatch_to">dispatch_to() (SimpleDistributedApplicationListener method)</a>
 </li>
   </ul></td>
@@ -681,6 +708,13 @@
 
       <ul>
         <li><a href="reference/persistence.html#module-eric_sse.builder">module</a>
+</li>
+      </ul></li>
+      <li>
+    eric_sse.cancellation
+
+      <ul>
+        <li><a href="reference/cancellation.html#module-eric_sse.cancellation">module</a>
 </li>
       </ul></li>
       <li>
@@ -746,6 +780,8 @@
         <li><a href="reference/entities.html#module-eric_sse.entities">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     eric_sse.exception
 
@@ -753,8 +789,6 @@
         <li><a href="reference/exceptions.html#module-eric_sse.exception">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     eric_sse.handlers
 
@@ -857,6 +891,8 @@
         <li><a href="reference/persistence.html#eric_sse.repository.PrefixedStorage.fetch_one">(PrefixedStorage method)</a>
 </li>
       </ul></li>
+      <li><a href="reference/cancellation.html#eric_sse.cancellation.finish">finish() (in module eric_sse.cancellation)</a>
+</li>
       <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.from_dict">from_dict() (AbstractChannel class method)</a>
 </li>
   </ul></td>
@@ -1065,6 +1101,8 @@
       <ul>
         <li><a href="reference/persistence.html#module-eric_sse.builder">eric_sse.builder</a>
 </li>
+        <li><a href="reference/cancellation.html#module-eric_sse.cancellation">eric_sse.cancellation</a>
+</li>
         <li><a href="reference/prefabs.html#module-eric_sse.clients">eric_sse.clients</a>
 </li>
         <li><a href="reference/entities.html#module-eric_sse.connection">eric_sse.connection</a>
@@ -1128,6 +1166,8 @@
 <h2 id="O">O</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/persistence.html#eric_sse.repository._KeyedLocks.of">of() (_KeyedLocks method)</a>
+</li>
       <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.on_connection_added">on_connection_added() (AbstractChannel method)</a>
 </li>
       <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.on_connection_removed">on_connection_removed() (AbstractChannel method)</a>
@@ -1146,6 +1186,8 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledListener.on_message_stats">on_message_stats (ProfiledListener property)</a>
+</li>
       <li><a href="reference/entities.html#eric_sse.listener.MessageQueueListener.on_registered">on_registered() (MessageQueueListener method)</a>
 
       <ul>
@@ -1194,6 +1236,20 @@
         <li><a href="reference/persistence.html#eric_sse.interfaces.QueueRepositoryInterface.persist">(QueueRepositoryInterface method)</a>
 </li>
       </ul></li>
+      <li><a href="reference/persistence.html#eric_sse.repository.ConnectionRepository.persist_many">persist_many() (ConnectionRepository method)</a>
+
+      <ul>
+        <li><a href="reference/persistence.html#eric_sse.interfaces.ConnectionRepositoryInterface.persist_many">(ConnectionRepositoryInterface method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.repository.KvListenerRepository.persist_many">(KvListenerRepository method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.repository.KvQueueRepository.persist_many">(KvQueueRepository method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.interfaces.ListenerRepositoryInterface.persist_many">(ListenerRepositoryInterface method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.interfaces.QueueRepositoryInterface.persist_many">(QueueRepositoryInterface method)</a>
+</li>
+      </ul></li>
       <li><a href="reference/contracts.html#eric_sse.contracts.doubles.BrokenQueue.pop">pop() (BrokenQueue method)</a>
 
       <ul>
@@ -1210,32 +1266,48 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/persistence.html#eric_sse.repository.PrefixedStorage">PrefixedStorage (class in eric_sse.repository)</a>
 </li>
+      <li><a href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener.process">process() (DataProcessingListener method)</a>
+
+      <ul>
+        <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledListener.process">(ProfiledListener method)</a>
+</li>
+      </ul></li>
       <li><a href="reference/prefabs.html#eric_sse.prefabs.DataProcessingChannel.process_queue">process_queue() (DataProcessingChannel method)</a>
 </li>
+      <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledListener.process_stats">process_stats (ProfiledListener property)</a>
+</li>
+      <li><a href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener.processor">processor() (DataProcessingListener method)</a>
+
+      <ul>
+        <li><a href="reference/entities.html#eric_sse.listener.MessageQueueListener.processor">(MessageQueueListener method)</a>
+</li>
+        <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledListener.processor">(ProfiledListener method)</a>
+</li>
+      </ul></li>
       <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledListener">ProfiledListener (class in eric_sse.profiling)</a>
 </li>
       <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledQueue">ProfiledQueue (class in eric_sse.profiling)</a>
 </li>
-      <li><a href="reference/entities.html#eric_sse.queues.InMemoryQueue.push">push() (InMemoryQueue method)</a>
+      <li><a href="reference/contracts.html#eric_sse.contracts.doubles.BrokenQueue.push">push() (BrokenQueue method)</a>
 
       <ul>
+        <li><a href="reference/entities.html#eric_sse.queues.InMemoryQueue.push">(InMemoryQueue method)</a>
+</li>
+        <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledQueue.push">(ProfiledQueue method)</a>
+</li>
         <li><a href="reference/entities.html#eric_sse.queues.Queue.push">(Queue method)</a>
 </li>
         <li><a href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.push">(ReliableQueue method)</a>
 </li>
       </ul></li>
-      <li><a href="reference/entities.html#eric_sse.queues.InMemoryQueue.push_async">push_async() (InMemoryQueue method)</a>
+      <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledQueue.push_to_many">push_to_many() (ProfiledQueue class method)</a>
 
       <ul>
-        <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledQueue.push_async">(ProfiledQueue method)</a>
+        <li><a href="reference/entities.html#eric_sse.queues.Queue.push_to_many">(Queue class method)</a>
 </li>
-        <li><a href="reference/entities.html#eric_sse.queues.Queue.push_async">(Queue method)</a>
-</li>
-        <li><a href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.push_async">(ReliableQueue method)</a>
+        <li><a href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.push_to_many">(ReliableQueue class method)</a>
 </li>
       </ul></li>
-      <li><a href="reference/entities.html#eric_sse.queues.Queue.push_to_many">push_to_many() (Queue class method)</a>
-</li>
   </ul></td>
 </tr></table>
 
@@ -1391,25 +1463,25 @@
 </li>
       </ul></li>
   </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/persistence.html#eric_sse.repository.InMemoryStorage.upsert_many">upsert_many() (InMemoryStorage method)</a>
+
+      <ul>
+        <li><a href="reference/persistence.html#eric_sse.repository.KvStorage.upsert_many">(KvStorage method)</a>
+</li>
+        <li><a href="reference/persistence.html#eric_sse.repository.PrefixedStorage.upsert_many">(PrefixedStorage method)</a>
+</li>
+      </ul></li>
+  </ul></td>
 </tr></table>
 
 <h2 id="W">W</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/persistence.html#eric_sse.repository._KeyedLocks.wait_free">wait_free() (_KeyedLocks method)</a>
+</li>
       <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.wait_next">wait_next() (AbstractChannel method)</a>
 </li>
-      <li><a href="reference/contracts.html#eric_sse.contracts.doubles.BrokenQueue.wait_pop">wait_pop() (BrokenQueue method)</a>
-
-      <ul>
-        <li><a href="reference/entities.html#eric_sse.queues.InMemoryQueue.wait_pop">(InMemoryQueue method)</a>
-</li>
-        <li><a href="reference/profiling.html#eric_sse.profiling.ProfiledQueue.wait_pop">(ProfiledQueue method)</a>
-</li>
-        <li><a href="reference/entities.html#eric_sse.queues.Queue.wait_pop">(Queue method)</a>
-</li>
-        <li><a href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.wait_pop">(ReliableQueue method)</a>
-</li>
-      </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/entities.html#eric_sse.entities.AbstractChannel.wait_timeout_seconds">wait_timeout_seconds (AbstractChannel attribute)</a>

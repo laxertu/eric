@@ -12,9 +12,14 @@ pip install eric-sse
 
 Starting from 3.0.0, the project follows [semantic versioning](https://semver.org/).
 
+*Using an older version?*
+
+* [Documentation of previous versions](https://github.com/laxertu/eric/tree/master/docs_archive)
+* [Upgrading to 4.0](https://laxertu.github.io/eric/upgrading_4.html)
+
 *Related packages*
 
-Both work with eric-sse 3, on Python 3.10 to 3.14, as eric-sse itself does.
+They don't support eric-sse 4 yet: with them, stay on `eric-sse<4`. All of them work on Python 3.10 to 3.14.
 
 * https://pypi.org/project/eric-redis-queues/ Redis integration
 * https://pypi.org/project/eric-api/ SSE messaging microservice, with REST (FastApi) and gRPC servers
@@ -22,6 +27,7 @@ Both work with eric-sse 3, on Python 3.10 to 3.14, as eric-sse itself does.
 *Features*
 
 * Send to one connection or broadcast to all of them
+* Async only: what may wait for a remote backend is awaited, the rest never waits
 * SSE format was adopted by design, making the library suitable for such kind of model
 * Parallel message processing in an executor
 * Optional persistence layer, with pluggable storage engines and a builder that wires it
@@ -39,7 +45,7 @@ Both work with eric-sse 3, on Python 3.10 to 3.14, as eric-sse itself does.
 
 * Reference https://laxertu.github.io/eric/docs.html
 * Tutorials https://laxertu.github.io/eric/tutorials.html
-* A good example of usage is how eric-api manages its channels: https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py
+* A good example of usage, with eric-sse 3, is how eric-api manages its channels: https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py
 * Some more examples of other usages of the library: https://github.com/laxertu/eric/tree/master/examples
 
 

@@ -214,13 +214,16 @@
 <li class="toctree-l2"><a class="reference internal" href="persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="profiling.html">Profiling</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="../devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -414,8 +417,8 @@
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-eric_sse.contracts.doubles">Test doubles</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenQueue"><code class="docutils literal notranslate"><span class="pre">BrokenQueue</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenQueue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenQueue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenListener"><code class="docutils literal notranslate"><span class="pre">BrokenListener</span></code></a><ul class="nav section-nav flex-column">
@@ -455,8 +458,8 @@
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ChannelRepositoryContract</span></span><a class="headerlink" href="#eric_sse.contracts.repository.ChannelRepositoryContract" title="Link to this definition">#</a></dt>
 <dd><p>Use cases every channel repository has to satisfy, whatever its storages or custom repositories.</p>
 <p>The fixture is a <a class="reference internal" href="persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a>: to check a custom part, subclass this
-together with <code class="docutils literal notranslate"><span class="pre">TestCase</span></code> and return a builder configured with it:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">RedisStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">TestCase</span><span class="p">):</span>
+together with <code class="docutils literal notranslate"><span class="pre">IsolatedAsyncioTestCase</span></code> and return a builder configured with it:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">RedisStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">IsolatedAsyncioTestCase</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">create_builder</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">(</span><span class="n">SSEChannel</span><span class="p">,</span> <span class="n">RedisStorage</span><span class="p">())</span>
 
@@ -674,12 +677,30 @@ Not a <code class="docutils literal notranslate"><span class="pre">TestCase</spa
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">BrokenQueue</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue" title="Link to this definition">#</a></dt>
 <dd><p>Fails on every operation. Holds no state, so serialising storages can persist it.</p>
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenQueue.pop">
-<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue.pop" title="Link to this definition">#</a></dt>
-<dd><p>Next message from the queue.</p>
+<dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenQueue.push">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue.push" title="Link to this definition">#</a></dt>
+<dd><p>Adds a message. If it is cancelled, the message may have been pushed or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns immediately.</p>
+<dd class="field-odd"><p><strong>message</strong> (<a class="reference internal" href="entities.html#eric_sse.message.MessageContract" title="eric_sse.message.MessageContract"><em>MessageContract</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenQueue.pop">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue.pop" title="Link to this definition">#</a></dt>
+<dd><p>Next message from the queue.</p>
+<p>If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. <a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>
+helps with it, see <code class="docutils literal notranslate"><span class="pre">SqliteQueue</span></code> in <code class="docutils literal notranslate"><span class="pre">examples/tutorial_kv_storage.py</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="entities.html#eric_sse.message.MessageContract" title="eric_sse.message.MessageContract"><em>MessageContract</em></a></p>
@@ -689,26 +710,6 @@ Not a <code class="docutils literal notranslate"><span class="pre">TestCase</spa
 <strong>timeout</strong> seconds.</p>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenQueue.wait_pop">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">wait_pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenQueue.wait_pop" title="Link to this definition">#</a></dt>
-<dd><p>Waits for the next message without blocking the event loop.</p>
-<p>The default implementation runs <a class="reference internal" href="#eric_sse.contracts.doubles.BrokenQueue.pop" title="eric_sse.contracts.doubles.BrokenQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with <strong>timeout</strong> in a worker thread, so it takes one thread
-per waiting call. Override it with a native async wait when possible.</p>
-<p>Cancelling it doesn’t stop that thread, that keeps waiting until <strong>timeout</strong>. If it gets a message, it puts it
-back with <code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code>, so at the end of the queue. Override this method if <code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code> doesn’t accept what
-<a class="reference internal" href="#eric_sse.contracts.doubles.BrokenQueue.pop" title="eric_sse.contracts.doubles.BrokenQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message.</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="entities.html#eric_sse.message.MessageContract" title="eric_sse.message.MessageContract"><em>MessageContract</em></a></p>
-</dd>
-</dl>
-<p>Raises a <a class="reference internal" href="exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a> if no message arrives within <strong>timeout</strong>.</p>
-</dd></dl>
-
 </dd></dl>
 
 <dl class="py class">
@@ -716,8 +717,10 @@ back with <code class="xref py py-meth docutils literal notranslate"><span class
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">BrokenListener</span></span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenListener" title="Link to this definition">#</a></dt>
 <dd><dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.BrokenListener.on_message">
-<span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenListener.on_message" title="Link to this definition">#</a></dt>
-<dd><p>Event handler. It executes when a message is delivered to client</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.BrokenListener.on_message" title="Link to this definition">#</a></dt>
+<dd><p>Event handler. The channel awaits it when a message is delivered, before returning the message to the client.</p>
+<p>It runs on the event loop: await what takes time, and run blocking code in a thread, e.g. with
+<code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code>. Meanwhile other connections go on, while the next messages of this one wait.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>msg</strong> (<a class="reference internal" href="entities.html#eric_sse.message.MessageContract" title="eric_sse.message.MessageContract"><em>MessageContract</em></a>)</p>
@@ -740,7 +743,7 @@ back with <code class="xref py py-meth docutils literal notranslate"><span class
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_push_error">
-<span class="sig-name descname"><span class="pre">handle_push_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_push_error" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_push_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_push_error" title="Link to this definition">#</a></dt>
 <dd><p>Called when pushing <strong>msg</strong> to the queue of connection <strong>connection_id</strong> fails. The exception is re-raised afterwards.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -755,7 +758,7 @@ back with <code class="xref py py-meth docutils literal notranslate"><span class
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_pop_error">
-<span class="sig-name descname"><span class="pre">handle_pop_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_pop_error" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_pop_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingQueuingErrorHandler.handle_pop_error" title="Link to this definition">#</a></dt>
 <dd><p>Called when popping from the queue of connection <strong>connection_id</strong> fails. The exception is re-raised afterwards.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -779,9 +782,10 @@ back with <code class="xref py py-meth docutils literal notranslate"><span class
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.contracts.doubles.RecordingListenerErrorHandler.handle_on_message_error">
-<span class="sig-name descname"><span class="pre">handle_on_message_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingListenerErrorHandler.handle_on_message_error" title="Link to this definition">#</a></dt>
-<dd><p>Called when <a class="reference internal" href="entities.html#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a> of connection <strong>connection_id</strong> fails.
-The exception is not re-raised: <strong>msg</strong> is delivered anyway.</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_on_message_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.contracts.doubles.RecordingListenerErrorHandler.handle_on_message_error" title="Link to this definition">#</a></dt>
+<dd><p>Called when <a class="reference internal" href="entities.html#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a> of connection <strong>connection_id</strong> fails,
+or <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a> if it runs in a
+<a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingChannel" title="eric_sse.prefabs.DataProcessingChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingChannel</span></code></a>. The exception is not re-raised: <strong>msg</strong> is delivered anyway.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -887,8 +891,8 @@ The exception is not re-raised: <strong>msg</strong> is delivered anyway.</p>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-eric_sse.contracts.doubles">Test doubles</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenQueue"><code class="docutils literal notranslate"><span class="pre">BrokenQueue</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenQueue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenQueue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.contracts.doubles.BrokenListener"><code class="docutils literal notranslate"><span class="pre">BrokenListener</span></code></a><ul class="nav section-nav flex-column">

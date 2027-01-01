@@ -1,5 +1,5 @@
+import asyncio
 import pickle
-import time
 from unittest import IsolatedAsyncioTestCase, TestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
@@ -15,9 +15,9 @@ from test.test_queue_patterns import PicklableQueue
 
 
 class SlowQueue(InMemoryQueue):
-    def push(self, message: MessageContract) -> None:
-        time.sleep(0.01)
-        super().push(message)
+    async def push(self, message: MessageContract) -> None:
+        await asyncio.sleep(0.01)
+        await super().push(message)
 
 
 class RecordingListener(MessageQueueListener):
@@ -26,7 +26,7 @@ class RecordingListener(MessageQueueListener):
         self.received = []
         self.channels = []
 
-    def on_message(self, msg: MessageContract) -> None:
+    async def on_message(self, msg: MessageContract) -> None:
         self.received.append(msg.type)
 
     def on_registered(self, channel, connection_id) -> None:
@@ -47,65 +47,64 @@ class CallStatsTestCase(TestCase):
 
 class ProfiledQueueTestCase(IsolatedAsyncioTestCase):
 
-    def test_push_and_pop_are_delegated_and_counted(self):
+    async def test_push_and_pop_are_delegated_and_counted(self):
         inner = InMemoryQueue()
         queue = ProfiledQueue(inner)
 
-        queue.push(Message(msg_type='first'))
-        queue.push(Message(msg_type='second'))
-        self.assertEqual('first', inner.pop().type)
-        self.assertEqual('second', queue.pop().type)
+        await queue.push(Message(msg_type='first'))
+        await queue.push(Message(msg_type='second'))
+        self.assertEqual('first', (await inner.pop()).type)
+        self.assertEqual('second', (await queue.pop()).type)
 
         self.assertIs(inner, queue.queue)
         self.assertEqual(2, queue.push_stats.calls)
         self.assertEqual(1, queue.pop_stats.calls)
-        self.assertEqual(0, queue.wait_pop_stats.calls)
 
-    def test_empty_pop_is_counted_and_raises(self):
+    async def test_empty_pop_is_counted_and_raises(self):
         queue = ProfiledQueue(InMemoryQueue())
 
         with self.assertRaises(NoMessagesException):
-            queue.pop()
+            await queue.pop()
 
         self.assertEqual(1, queue.pop_stats.calls)
 
-    def test_time_is_measured(self):
+    async def test_time_is_measured(self):
         queue = ProfiledQueue(SlowQueue())
 
-        queue.push(Message(msg_type='test'))
-        queue.push(Message(msg_type='test'))
+        await queue.push(Message(msg_type='test'))
+        await queue.push(Message(msg_type='test'))
 
         self.assertGreaterEqual(queue.push_stats.total_time, 0.02)
         self.assertGreaterEqual(queue.push_stats.mean_time, 0.01)
 
-    async def test_wait_pop_includes_waiting(self):
+    async def test_pop_includes_waiting(self):
         queue = ProfiledQueue(InMemoryQueue())
 
         with self.assertRaises(NoMessagesException):
-            await queue.wait_pop(0.02)
-        queue.push(Message(msg_type='test'))
-        self.assertEqual('test', (await queue.wait_pop(1)).type)
+            await queue.pop(0.02)
+        await queue.push(Message(msg_type='test'))
+        self.assertEqual('test', (await queue.pop(1)).type)
 
-        self.assertEqual(2, queue.wait_pop_stats.calls)
-        self.assertGreaterEqual(queue.wait_pop_stats.total_time, 0.02)
+        self.assertEqual(2, queue.pop_stats.calls)
+        self.assertGreaterEqual(queue.pop_stats.total_time, 0.02)
 
-    def test_pickle(self):
+    async def test_pickle(self):
         queue = ProfiledQueue(PicklableQueue())
-        queue.push(Message(msg_type='test'))
+        await queue.push(Message(msg_type='test'))
 
         restored = pickle.loads(pickle.dumps(queue))
 
-        self.assertEqual('test', restored.pop().type)
+        self.assertEqual('test', (await restored.pop()).type)
         self.assertEqual((1, 1), (restored.push_stats.calls, restored.pop_stats.calls))
 
 
 class ProfiledListenerTestCase(IsolatedAsyncioTestCase):
 
-    def test_delegates_and_counts(self):
+    async def test_delegates_and_counts(self):
         inner = RecordingListener()
         listener = ProfiledListener(inner)
 
-        listener.on_message(Message(msg_type='test'))
+        await listener.on_message(Message(msg_type='test'))
         listener.start()
 
         self.assertIs(inner, listener.listener)
@@ -116,11 +115,11 @@ class ProfiledListenerTestCase(IsolatedAsyncioTestCase):
         self.assertFalse(inner.is_running())
         self.assertEqual(1, listener.on_message_stats.calls)
 
-    def test_failing_on_message_is_counted_and_raises(self):
+    async def test_failing_on_message_is_counted_and_raises(self):
         listener = ProfiledListener(BrokenListener())
 
         with self.assertRaises(RuntimeError):
-            listener.on_message(Message(msg_type='test'))
+            await listener.on_message(Message(msg_type='test'))
 
         self.assertEqual(1, listener.on_message_stats.calls)
 
@@ -137,15 +136,13 @@ class ProfiledChannelTestCase(IsolatedAsyncioTestCase):
         listener.start()
 
         for i in range(10):
-            channel.dispatch(connection.id, Message(msg_type=str(i)))
-        for _ in range(5):
-            channel.deliver_next(connection.id)
-        for _ in range(5):
+            await channel.dispatch(connection.id, Message(msg_type=str(i)))
+        for _ in range(10):
             await channel.wait_next(connection.id, timeout=1)
 
         self.assertEqual([channel], inner.channels)
         self.assertEqual([str(i) for i in range(10)], inner.received)
-        self.assertEqual((10, 5, 5), (queue.push_stats.calls, queue.pop_stats.calls, queue.wait_pop_stats.calls))
+        self.assertEqual((10, 10), (queue.push_stats.calls, queue.pop_stats.calls))
         self.assertEqual(10, listener.on_message_stats.calls)
 
 
@@ -163,8 +160,8 @@ class ProfiledBuilderTestCase(IsolatedAsyncioTestCase):
 
         for connection in connections:
             connection.listener.start()
-        channel.broadcast(Message(msg_type='test'))
+        await channel.broadcast(Message(msg_type='test'))
         for connection in connections:
-            channel.deliver_next(connection.id)
+            await channel.wait_next(connection.id, 0)
 
         self.assertEqual([1, 1], [connection.listener.on_message_stats.calls for connection in connections])

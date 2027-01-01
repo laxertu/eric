@@ -8,9 +8,8 @@ from random import uniform
 from time import sleep
 from eric_sse import get_logger
 from eric_sse.entities import MESSAGE_TYPE_CLOSED
-from eric_sse.listener import MessageQueueListener
 from eric_sse.message import SignedMessage
-from eric_sse.prefabs import DataProcessingChannel
+from eric_sse.prefabs import DataProcessingChannel, DataProcessingListener
 
 logger = get_logger()
 
@@ -19,12 +18,13 @@ class Producer:
     @staticmethod
     async def produce_num(c: DataProcessingChannel[SignedMessage, SignedMessage], connection_id: str, num: int):
         for i in range(0, num):
-            c.dispatch(connection_id, SignedMessage(msg_type='counter', msg_payload=i, sender_id='producer'))
-        c.dispatch(connection_id, SignedMessage(msg_type=MESSAGE_TYPE_CLOSED, sender_id='producer'))
+            await c.dispatch(connection_id, SignedMessage(msg_type='counter', msg_payload=i, sender_id='producer'))
+        await c.dispatch(connection_id, SignedMessage(msg_type=MESSAGE_TYPE_CLOSED, sender_id='producer'))
 
 
-class Consumer(MessageQueueListener[SignedMessage]):
-    def on_message(self, msg: SignedMessage) -> None:
+class Consumer(DataProcessingListener[SignedMessage]):
+    # Runs in a worker thread, so it can block
+    def process(self, msg: SignedMessage) -> None:
         sleep(uniform(0, 1))
         logger.info(f"Received {msg.type}: {msg.payload}")
 

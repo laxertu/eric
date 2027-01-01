@@ -98,7 +98,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
 
         self.assertEqual(SocketServer.ACK, response)
         for connection in (first, second):
-            message = self.channel.deliver_next(connection.id)
+            message = await self.channel.wait_next(connection.id, 0)
             self.assertEqual(('txt', 'Hi there!'), (message.type, message.payload))
 
     async def test_dispatch_reaches_only_the_receiver(self):
@@ -107,9 +107,9 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
         response = await self.client.dispatch(self.channel.id, receiver.id, message_type='txt', payload={'a': 1})
 
         self.assertEqual(SocketServer.ACK, response)
-        self.assertEqual({'a': 1}, self.channel.deliver_next(receiver.id).payload)
+        self.assertEqual({'a': 1}, (await self.channel.wait_next(receiver.id, 0)).payload)
         with self.assertRaises(NoMessagesException):
-            self.channel.deliver_next(other.id)
+            await self.channel.wait_next(other.id, 0)
 
     async def test_message_id_is_optional_and_reaches_the_receiver(self):
         connection = self._subscribe()
@@ -119,7 +119,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
         await self.client.dispatch(self.channel.id, connection.id, message_type='txt', payload={})
         await self.client.send_payload({'v': 'd', 'c': self.channel.id, 'r': connection.id, 't': 'txt'})
 
-        self.assertEqual(['1', '2', None, None], [self.channel.deliver_next(connection.id).id for _ in range(4)])
+        self.assertEqual(['1', '2', None, None], [(await self.channel.wait_next(connection.id, 0)).id for _ in range(4)])
 
     async def test_removed_connection_no_longer_receives_messages(self):
         connection_id = await self.client.register(self.channel.id)
@@ -147,7 +147,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
     async def test_client_receives_messages_of_its_connection_as_a_stream(self):
         self.channel.wait_timeout_seconds = 0.01
         connection = self.channel.add_connection()
-        self.channel.dispatch(connection.id, Message(msg_type='txt', msg_payload='Hi there!'))
+        await self.channel.dispatch(connection.id, Message(msg_type='txt', msg_payload='Hi there!'))
 
         events = []
 
@@ -187,7 +187,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
 
     async def test_shutdown_ends_open_streams(self):
         connection = self.channel.add_connection()
-        self.channel.dispatch(connection.id, Message(msg_type='txt', msg_payload='Hi there!'))
+        await self.channel.dispatch(connection.id, Message(msg_type='txt', msg_payload='Hi there!'))
         stream = self.client.stream(self.channel.id, connection.id)
         self.assertEqual('txt', json.loads(await anext(stream))['event'])  # The stream is open
 
@@ -198,17 +198,17 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
 
     async def test_messages_stay_queued_after_the_client_of_a_stream_leaves(self):
         connection = self.channel.add_connection()
-        self.channel.dispatch(connection.id, Message(msg_type='received'))
+        await self.channel.dispatch(connection.id, Message(msg_type='received'))
         stream = self.client.stream(self.channel.id, connection.id)
         await anext(stream)
         await stream.aclose()
 
         for i in range(5):
-            self.channel.dispatch(connection.id, Message(msg_type=str(i)))
+            await self.channel.dispatch(connection.id, Message(msg_type=str(i)))
         await asyncio.sleep(0.1)
 
         # The first one was on its way when the server noticed
-        self.assertEqual(['1', '2', '3', '4'], self._queued(connection))
+        self.assertEqual(['1', '2', '3', '4'], await self._queued(connection))
 
     async def test_connection_of_a_watching_client_is_removed_after_it_leaves(self):
         reader, writer = await self._open_stream({'v': 'w', 'c': self.channel.id})
@@ -217,7 +217,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
         writer.close()
         await writer.wait_closed()
 
-        self.channel.broadcast(Message(msg_type='txt'))
+        await self.channel.broadcast(Message(msg_type='txt'))
         await asyncio.sleep(0.1)
 
         self.assertEqual([], list(self.channel.get_connections()))
@@ -225,7 +225,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
     async def test_messages_wait_in_the_queue_for_a_client_that_does_not_read(self):
         connection, writer = await self._stream_without_reading(messages=200)
 
-        self.assertGreater(len(self._queued(connection)), 100)
+        self.assertGreater(len(await self._queued(connection)), 100)
         writer.close()
 
     async def test_shutdown_does_not_wait_for_a_client_that_does_not_read(self):
@@ -237,7 +237,7 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
 
     async def test_connection_error_of_a_queue_is_reported_to_the_client(self):
         class UnreachableQueue(InMemoryQueue):
-            def push(self, message):
+            async def push(self, message):
                 raise ConnectionError('backend down')
 
         channel = ChannelRepositoryBuilder(SSEChannel).queues(UnreachableQueue).build().create({})
@@ -257,17 +257,17 @@ class SocketServerTestCase(IsolatedAsyncioTestCase):
         """10 MB for 200 messages: much more than sockets and streams buffer."""
         connection = self.channel.add_connection()
         for _ in range(messages):
-            self.channel.dispatch(connection.id, Message(msg_type='txt', msg_payload='x' * 50_000))
+            await self.channel.dispatch(connection.id, Message(msg_type='txt', msg_payload='x' * 50_000))
         _, writer = await self._open_stream({'v': 'l', 'c': self.channel.id, 'r': connection.id})
         await asyncio.sleep(0.3)
         return connection, writer
 
     @staticmethod
-    def _queued(connection) -> list[str]:
+    async def _queued(connection) -> list[str]:
         types = []
         while True:
             try:
-                types.append(connection.queue.pop().type)
+                types.append((await connection.queue.pop()).type)
             except NoMessagesException:
                 return types
 

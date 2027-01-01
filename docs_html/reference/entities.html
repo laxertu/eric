@@ -214,13 +214,16 @@
 <li class="toctree-l2"><a class="reference internal" href="persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="../devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -402,6 +405,7 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.add_queuing_error_handler"><code class="docutils literal notranslate"><span class="pre">add_queuing_error_handler()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.add_listener_error_handler"><code class="docutils literal notranslate"><span class="pre">add_listener_error_handler()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel._check_registered"><code class="docutils literal notranslate"><span class="pre">_check_registered()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel._pop_next"><code class="docutils literal notranslate"><span class="pre">_pop_next()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel._on_listener_error"><code class="docutils literal notranslate"><span class="pre">_on_listener_error()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
@@ -420,10 +424,8 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.add_connection"><code class="docutils literal notranslate"><span class="pre">add_connection()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.register_listener"><code class="docutils literal notranslate"><span class="pre">register_listener()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.register_connection"><code class="docutils literal notranslate"><span class="pre">register_connection()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.deliver_next"><code class="docutils literal notranslate"><span class="pre">deliver_next()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.wait_next"><code class="docutils literal notranslate"><span class="pre">wait_next()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.dispatch"><code class="docutils literal notranslate"><span class="pre">dispatch()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.dispatch_async"><code class="docutils literal notranslate"><span class="pre">dispatch_async()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.broadcast"><code class="docutils literal notranslate"><span class="pre">broadcast()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.get_connection"><code class="docutils literal notranslate"><span class="pre">get_connection()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.get_connections"><code class="docutils literal notranslate"><span class="pre">get_connections()</span></code></a></li>
@@ -446,19 +448,15 @@
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-eric_sse.queues">Queues</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue"><code class="docutils literal notranslate"><span class="pre">Queue</span></code></a><ul class="nav section-nav flex-column">
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.push_async"><code class="docutils literal notranslate"><span class="pre">push_async()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.push_to_many"><code class="docutils literal notranslate"><span class="pre">push_to_many()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue"><code class="docutils literal notranslate"><span class="pre">InMemoryQueue</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.push_async"><code class="docutils literal notranslate"><span class="pre">push_async()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -468,6 +466,7 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.on_registered"><code class="docutils literal notranslate"><span class="pre">on_registered()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.on_message"><code class="docutils literal notranslate"><span class="pre">on_message()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.processor"><code class="docutils literal notranslate"><span class="pre">processor()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.start"><code class="docutils literal notranslate"><span class="pre">start()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.stop"><code class="docutils literal notranslate"><span class="pre">stop()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.is_running"><code class="docutils literal notranslate"><span class="pre">is_running()</span></code></a></li>
@@ -641,7 +640,8 @@ They do nothing by default.</p>
 <p><strong>Error handlers</strong>: errors raised by queues and listeners are passed to the handlers registered with
 <a class="reference internal" href="#eric_sse.entities.AbstractChannel.add_queuing_error_handler" title="eric_sse.entities.AbstractChannel.add_queuing_error_handler"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_queuing_error_handler()</span></code></a> and <a class="reference internal" href="#eric_sse.entities.AbstractChannel.add_listener_error_handler" title="eric_sse.entities.AbstractChannel.add_listener_error_handler"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_listener_error_handler()</span></code></a>.
 Then they are either re-raised or, when the channel swallows them, logged.
-An error raised by a handler is logged, and changes nothing else.
+Handlers are awaited: the operation that failed ends after them. An error raised by a handler is logged, and changes
+nothing else.
 Control flow exceptions, like <a class="reference internal" href="exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a>, are neither logged nor handled.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -701,15 +701,35 @@ Control flow exceptions, like <a class="reference internal" href="exceptions.htm
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel._pop_next">
-<span class="sig-name descname"><span class="pre">_pop_next</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel._pop_next" title="Link to this definition">#</a></dt>
-<dd><p>Pops the next message of given connection, without notifying its listener: the first half of
-<a class="reference internal" href="#eric_sse.entities.AbstractChannel.deliver_next" title="eric_sse.entities.AbstractChannel.deliver_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">deliver_next()</span></code></a>, for subclasses that notify listeners their own way, e.g. in an executor.
-Then they must pass listener errors to <a class="reference internal" href="#eric_sse.entities.AbstractChannel._on_listener_error" title="eric_sse.entities.AbstractChannel._on_listener_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">_on_listener_error()</span></code></a>.</p>
-<p>Raises as <a class="reference internal" href="#eric_sse.entities.AbstractChannel.deliver_next" title="eric_sse.entities.AbstractChannel.deliver_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">deliver_next()</span></code></a> does. Queue errors are re-raised after error handlers.</p>
+<dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel._check_registered">
+<span class="sig-name descname"><span class="pre">_check_registered</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel._check_registered" title="Link to this definition">#</a></dt>
+<dd><p>Raises an <a class="reference internal" href="exceptions.html#eric_sse.exception.InvalidConnectionException" title="eric_sse.exception.InvalidConnectionException"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidConnectionException</span></code></a> if <strong>connection</strong> has been removed, or replaced by
+another one with the same id.</p>
+<p>For code that uses a connection for a while: call it right before every <a class="reference internal" href="#eric_sse.entities.AbstractChannel.wait_next" title="eric_sse.entities.AbstractChannel.wait_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_next()</span></code></a>, <a class="reference internal" href="#eric_sse.entities.AbstractChannel._pop_next" title="eric_sse.entities.AbstractChannel._pop_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">_pop_next()</span></code></a> or
+<a class="reference internal" href="#eric_sse.entities.AbstractChannel.dispatch" title="eric_sse.entities.AbstractChannel.dispatch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dispatch()</span></code></a>, without awaiting anything in between, as they take whatever connection has that id.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+<dd class="field-odd"><p><strong>connection</strong> (<a class="reference internal" href="#eric_sse.connection.Connection" title="eric_sse.connection.Connection"><em>Connection</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel._pop_next">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">_pop_next</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel._pop_next" title="Link to this definition">#</a></dt>
+<dd><p>Waits for the next message of given connection, without notifying its listener: the first half of
+<a class="reference internal" href="#eric_sse.entities.AbstractChannel.wait_next" title="eric_sse.entities.AbstractChannel.wait_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_next()</span></code></a>, for subclasses that notify listeners their own way, e.g. in an executor.
+Then they must pass listener errors to <a class="reference internal" href="#eric_sse.entities.AbstractChannel._on_listener_error" title="eric_sse.entities.AbstractChannel._on_listener_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">_on_listener_error()</span></code></a>.</p>
+<p>Raises as <a class="reference internal" href="#eric_sse.entities.AbstractChannel.wait_next" title="eric_sse.entities.AbstractChannel.wait_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_next()</span></code></a> does. Queue errors are re-raised after error handlers.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>)</p></li>
+</ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="#eric_sse.message.MOut" title="eric_sse.message.MOut"><em>MOut</em></a></p>
@@ -719,7 +739,7 @@ Then they must pass listener errors to <a class="reference internal" href="#eric
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel._on_listener_error">
-<span class="sig-name descname"><span class="pre">_on_listener_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel._on_listener_error" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">_on_listener_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel._on_listener_error" title="Link to this definition">#</a></dt>
 <dd><p>Logs an error raised by a listener’s <code class="docutils literal notranslate"><span class="pre">on_message</span></code>, and passes it to error handlers.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -926,6 +946,12 @@ The stream waits <a class="reference internal" href="#eric_sse.entities.Abstract
 <dd><p>Entry point for message streaming. Starts the connection’s listener, and ends when it is stopped.</p>
 <p>Waits for messages through <a class="reference internal" href="#eric_sse.entities.AbstractChannel.wait_next" title="eric_sse.entities.AbstractChannel.wait_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_next()</span></code></a>, so an idle stream doesn’t consume CPU.
 A stopped listener is noticed at the latest after <a class="reference internal" href="#eric_sse.entities.AbstractChannel.wait_timeout_seconds" title="eric_sse.entities.AbstractChannel.wait_timeout_seconds"><code class="xref py py-attr docutils literal notranslate"><span class="pre">wait_timeout_seconds</span></code></a>.</p>
+<p>The stream belongs to the connection registered when it starts. If that one is removed, or replaced through
+<a class="reference internal" href="#eric_sse.entities.AbstractChannel.register_connection" title="eric_sse.entities.AbstractChannel.register_connection"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_connection()</span></code></a>, the stream ends with an <a class="reference internal" href="exceptions.html#eric_sse.exception.InvalidConnectionException" title="eric_sse.exception.InvalidConnectionException"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidConnectionException</span></code></a>,
+noticed as late as a stopped listener. Meanwhile it takes messages only from the queue of its own connection: if
+the new one uses the same queue, e.g. because it has been loaded from persistence, one of them may be taken.</p>
+<p>A message is yielded after the listener’s <code class="docutils literal notranslate"><span class="pre">on_message</span></code> has finished, and before waiting for the next one. If the
+stream is cancelled meanwhile, the message is lost, see <a class="reference internal" href="#eric_sse.entities.AbstractChannel.wait_next" title="eric_sse.entities.AbstractChannel.wait_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_next()</span></code></a>.</p>
 <p>Errors are yielded through <a class="reference internal" href="#eric_sse.entities.AbstractChannel.adapt_error" title="eric_sse.entities.AbstractChannel.adapt_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">adapt_error()</span></code></a>. After an <a class="reference internal" href="exceptions.html#eric_sse.exception.InvalidConnectionException" title="eric_sse.exception.InvalidConnectionException"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidConnectionException</span></code></a>, an <a class="reference internal" href="exceptions.html#eric_sse.exception.InvalidChannelException" title="eric_sse.exception.InvalidChannelException"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidChannelException</span></code></a> or a <a class="reference internal" href="exceptions.html#eric_sse.exception.StoppedListenerException" title="eric_sse.exception.StoppedListenerException"><code class="xref py py-class docutils literal notranslate"><span class="pre">StoppedListenerException</span></code></a>, the stream ends.
 Unexpected errors are logged and yielded as an <a class="reference internal" href="exceptions.html#eric_sse.exception.InternalStreamError" title="eric_sse.exception.InternalStreamError"><code class="xref py py-class docutils literal notranslate"><span class="pre">InternalStreamError</span></code></a>, hiding
 their details, and <a class="reference internal" href="#eric_sse.entities.AbstractChannel.on_error" title="eric_sse.entities.AbstractChannel.on_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_error()</span></code></a> decides whether the stream goes on.</p>
@@ -968,9 +994,12 @@ their details, and <a class="reference internal" href="#eric_sse.entities.Abstra
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel.register_connection">
 <span class="sig-name descname"><span class="pre">register_connection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel.register_connection" title="Link to this definition">#</a></dt>
-<dd><p>Register and existing connection. <a class="reference internal" href="#eric_sse.entities.AbstractChannel.add_connection" title="eric_sse.entities.AbstractChannel.add_connection"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_connection()</span></code></a> and <a class="reference internal" href="#eric_sse.entities.AbstractChannel.register_listener" title="eric_sse.entities.AbstractChannel.register_listener"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_listener()</span></code></a> call it too,
+<dd><p>Registers an existing connection. <a class="reference internal" href="#eric_sse.entities.AbstractChannel.add_connection" title="eric_sse.entities.AbstractChannel.add_connection"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_connection()</span></code></a> and <a class="reference internal" href="#eric_sse.entities.AbstractChannel.register_listener" title="eric_sse.entities.AbstractChannel.register_listener"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_listener()</span></code></a> call it too,
 so subclasses can override it to set up every new connection.</p>
 <p>Calls <a class="reference internal" href="#eric_sse.listener.MessageQueueListener.on_registered" title="eric_sse.listener.MessageQueueListener.on_registered"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_registered()</span></code></a> on the connection’s listener.</p>
+<p>A different connection with the same id is replaced: its streams end as if it had been removed, see
+<a class="reference internal" href="#eric_sse.entities.AbstractChannel.message_stream" title="eric_sse.entities.AbstractChannel.message_stream"><code class="xref py py-meth docutils literal notranslate"><span class="pre">message_stream()</span></code></a>, and the messages in its queue stay there. Hooks are not called. Registering the same object
+again doesn’t affect its streams.</p>
 <p><strong>Warning</strong>: Listener and queue should belong to the same classes created by the connections factory (the connections repository, for channels built by a channel repository) to avoid compatibility issues with persistence layer</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -980,29 +1009,18 @@ so subclasses can override it to set up every new connection.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel.deliver_next">
-<span class="sig-name descname"><span class="pre">deliver_next</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel.deliver_next" title="Link to this definition">#</a></dt>
-<dd><p>Returns next message of given connection.</p>
-<p>Raises a <a class="reference internal" href="exceptions.html#eric_sse.exception.StoppedListenerException" title="eric_sse.exception.StoppedListenerException"><code class="xref py py-class docutils literal notranslate"><span class="pre">StoppedListenerException</span></code></a> if the listener is not running, even if its
-queue is empty, and a NoMessagesException if the queue is empty.
-Queue errors are re-raised after error handlers; listener errors are not, and the message is returned anyway.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#eric_sse.message.MOut" title="eric_sse.message.MOut"><em>MOut</em></a></p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel.wait_next">
 <em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">wait_next</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel.wait_next" title="Link to this definition">#</a></dt>
-<dd><p>Waits up to <strong>timeout</strong> seconds for the next message of given connection, without blocking the event loop.</p>
+<dd><p>Waits up to <strong>timeout</strong> seconds for the next message of given connection, without blocking the event loop, and
+passes it to the listener’s <a class="reference internal" href="#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a>. With 0 it doesn’t wait:
+it takes a message already queued, or raises at once. The time <code class="docutils literal notranslate"><span class="pre">on_message</span></code> takes is not limited.</p>
 <p>Raises a <a class="reference internal" href="exceptions.html#eric_sse.exception.StoppedListenerException" title="eric_sse.exception.StoppedListenerException"><code class="xref py py-class docutils literal notranslate"><span class="pre">StoppedListenerException</span></code></a> if the listener is not running, as waiting for
 messages that it won’t receive is not allowed, and a NoMessagesException if no message arrives in time.
 Queue errors are re-raised after error handlers; listener errors are not, and the message is returned anyway.</p>
+<p>If it is cancelled during <code class="docutils literal notranslate"><span class="pre">on_message</span></code>, e.g. because the client of a stream left, the message is lost: it has
+already left the queue, and is not put back because the listener may have handled it. This is not a listener
+error, so handlers are not called. With a <a class="reference internal" href="queue_patterns.html#eric_sse.queue_patterns.ReliableQueue" title="eric_sse.queue_patterns.ReliableQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableQueue</span></code></a> the message stays in
+flight, and is delivered again after the visibility timeout.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1018,10 +1036,12 @@ Queue errors are re-raised after error handlers; listener errors are not, and th
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel.dispatch">
-<span class="sig-name descname"><span class="pre">dispatch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel.dispatch" title="Link to this definition">#</a></dt>
-<dd><p>Adds a message to the connection’s queue, unless <a class="reference internal" href="#eric_sse.entities.AbstractChannel.before_dispatch" title="eric_sse.entities.AbstractChannel.before_dispatch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_dispatch()</span></code></a> drops it. From async code, use
-<a class="reference internal" href="#eric_sse.entities.AbstractChannel.dispatch_async" title="eric_sse.entities.AbstractChannel.dispatch_async"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dispatch_async()</span></code></a> if the queue has a remote backend: this method blocks until the message is pushed.</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">dispatch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel.dispatch" title="Link to this definition">#</a></dt>
+<dd><p>Adds a message to the connection’s queue, unless <a class="reference internal" href="#eric_sse.entities.AbstractChannel.before_dispatch" title="eric_sse.entities.AbstractChannel.before_dispatch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_dispatch()</span></code></a> drops it, without blocking the event loop
+while the message is pushed. It never waits for the listener.</p>
 <p>Queue errors are re-raised after error handlers.</p>
+<p>Messages dispatched one after the other are kept in order, those dispatched at the same time may not. If it is
+cancelled, the message may have been pushed or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1029,36 +1049,30 @@ Queue errors are re-raised after error handlers; listener errors are not, and th
 <li><p><strong>msg</strong> (<a class="reference internal" href="#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a>)</p></li>
 </ul>
 </dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel.dispatch_async">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">dispatch_async</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel.dispatch_async" title="Link to this definition">#</a></dt>
-<dd><p>As <a class="reference internal" href="#eric_sse.entities.AbstractChannel.dispatch" title="eric_sse.entities.AbstractChannel.dispatch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dispatch()</span></code></a>, without blocking the event loop while the message is pushed. Hooks and error handlers run on it.</p>
-<p>Messages dispatched one after the other are kept in order, those dispatched at the same time may not. If it is
-cancelled, the message may have been pushed or not.</p>
-<p>A subclass that overrides <a class="reference internal" href="#eric_sse.entities.AbstractChannel.dispatch" title="eric_sse.entities.AbstractChannel.dispatch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dispatch()</span></code></a> must override this method too.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
-<li><p><strong>msg</strong> (<a class="reference internal" href="#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a>)</p></li>
-</ul>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel.broadcast">
-<span class="sig-name descname"><span class="pre">broadcast</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel.broadcast" title="Link to this definition">#</a></dt>
-<dd><p>Enqueue a message to the connections registered when it starts. A queue error is logged, and doesn’t stop
-delivery to the other ones. Hooks and error handlers can remove connections meanwhile.</p>
-<p>Queues whose class overrides <a class="reference internal" href="#eric_sse.queues.Queue.push_to_many" title="eric_sse.queues.Queue.push_to_many"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push_to_many()</span></code></a> are pushed together at the end, after
-calling <a class="reference internal" href="#eric_sse.entities.AbstractChannel.before_dispatch" title="eric_sse.entities.AbstractChannel.before_dispatch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_dispatch()</span></code></a> for all the connections.</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">broadcast</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel.broadcast" title="Link to this definition">#</a></dt>
+<dd><p>Enqueue a message to the connections registered when it starts, without blocking the event loop. A queue error is
+logged, and doesn’t stop delivery to the other ones. Connections can be added or removed meanwhile.</p>
+<p><a class="reference internal" href="#eric_sse.entities.AbstractChannel.before_dispatch" title="eric_sse.entities.AbstractChannel.before_dispatch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_dispatch()</span></code></a> is called for all the connections before the first push, so nothing can change between
+the decisions of the hook. If it raises, it is not called for the remaining ones, and the error is raised after
+pushing to the connections already accepted.</p>
+<p>Then queues are pushed class by class, with <a class="reference internal" href="#eric_sse.queues.Queue.push_to_many" title="eric_sse.queues.Queue.push_to_many"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push_to_many()</span></code></a>: one by one, unless the
+class overrides it. Error handlers are called at the end, after all the pushes.</p>
+<p>Messages broadcast one after the other are kept in order, those broadcast at the same time may not. If it is
+cancelled, each connection may have got the message or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>msg</strong> (<a class="reference internal" href="#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1091,7 +1105,7 @@ calling <a class="reference internal" href="#eric_sse.entities.AbstractChannel.b
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.entities.AbstractChannel.watch">
 <em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">watch</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.entities.AbstractChannel.watch" title="Link to this definition">#</a></dt>
-<dd><p>Streams channel messages through a new connection, removed when the stream ends:</p>
+<dd><p>Streams channel messages through a new connection, removed when the stream ends, unless it has been replaced:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">for</span> <span class="n">message</span> <span class="ow">in</span> <span class="n">channel</span><span class="o">.</span><span class="n">watch</span><span class="p">():</span>
     <span class="o">...</span>
 </pre></div>
@@ -1188,15 +1202,43 @@ have no identity of their own.</p>
 <p>Generic on the type of messages pushed (<strong>MIn</strong>) and popped (<strong>MOut</strong>), e.g. <code class="docutils literal notranslate"><span class="pre">Queue[SignedMessage,</span> <span class="pre">SignedMessage]</span></code>.
 They differ when a queue transforms messages, as <a class="reference internal" href="queue_patterns.html#eric_sse.queue_patterns.ReliableQueue" title="eric_sse.queue_patterns.ReliableQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableQueue</span></code></a> does.
 Plain <code class="docutils literal notranslate"><span class="pre">Queue</span></code> holds any message.</p>
-<p>Implementations must provide <a class="reference internal" href="#eric_sse.queues.Queue.pop" title="eric_sse.queues.Queue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> and <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>. Override <a class="reference internal" href="#eric_sse.queues.Queue.wait_pop" title="eric_sse.queues.Queue.wait_pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_pop()</span></code></a> too if the backend
-can wait for messages without blocking a thread, as <a class="reference internal" href="#eric_sse.queues.InMemoryQueue" title="eric_sse.queues.InMemoryQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryQueue</span></code></a> does.</p>
+<p>Implementations must provide <a class="reference internal" href="#eric_sse.queues.Queue.pop" title="eric_sse.queues.Queue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> and <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>. Override <a class="reference internal" href="#eric_sse.queues.Queue.push_to_many" title="eric_sse.queues.Queue.push_to_many"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push_to_many()</span></code></a> too if the backend can push to
+many queues in one call.</p>
+<p>Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.</p>
+<p>A cancelled call <strong>must not change the queue after it has ended</strong>, e.g. push a message later. Neither an async client
+nor <code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code> is enough by itself: the request may have already been sent, and the server apply it later,
+and threads go on after a cancellation. Check what the client does when it is cancelled, or wait for the call to end
+with <a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">push</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+    <span class="k">await</span> <span class="n">finish</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">run_in_executor</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">rpush</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">message</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>See <code class="docutils literal notranslate"><span class="pre">SqliteQueue</span></code> in <code class="docutils literal notranslate"><span class="pre">examples/tutorial_kv_storage.py</span></code>.</p>
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queues.Queue.pop">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.Queue.pop" title="Link to this definition">#</a></dt>
-<dd><p>Next message from the queue.</p>
+<dt class="sig sig-object py" id="eric_sse.queues.Queue.push">
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.Queue.push" title="Link to this definition">#</a></dt>
+<dd><p>Adds a message. If it is cancelled, the message may have been pushed or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns immediately.</p>
+<dd class="field-odd"><p><strong>message</strong> (<a class="reference internal" href="#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.queues.Queue.pop">
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.Queue.pop" title="Link to this definition">#</a></dt>
+<dd><p>Next message from the queue.</p>
+<p>If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. <a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>
+helps with it, see <code class="docutils literal notranslate"><span class="pre">SqliteQueue</span></code> in <code class="docutils literal notranslate"><span class="pre">examples/tutorial_kv_storage.py</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="#eric_sse.message.MOut" title="eric_sse.message.MOut"><em>MOut</em></a></p>
@@ -1207,43 +1249,13 @@ can wait for messages without blocking a thread, as <a class="reference internal
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queues.Queue.push">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.Queue.push" title="Link to this definition">#</a></dt>
-<dd><dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>message</strong> (<a class="reference internal" href="#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a>)</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queues.Queue.push_async">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push_async</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.Queue.push_async" title="Link to this definition">#</a></dt>
-<dd><p>Pushes a message without blocking the event loop.</p>
-<p>The default implementation runs <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> in a worker thread. Override it with a native async push when
-possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
-them redefines <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, it must redefine this method too.</p>
-<p>If it is cancelled, the message may have been pushed or not.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>message</strong> (<a class="reference internal" href="#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a>)</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queues.Queue.push_to_many">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push_to_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pushes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.Queue.push_to_many" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push_to_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pushes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.Queue.push_to_many" title="Link to this definition">#</a></dt>
 <dd><p>Pushes each message to its queue, for backends that can do it in fewer calls, e.g. in a single round trip.</p>
-<p>Queues that don’t override it are pushed one by one. If a class does, broadcasts call it once with all the queues
-of that class. Subclasses inherit the override: if one of them redefines <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, it must
-redefine this method too.</p>
+<p>Queues that don’t override it are pushed one by one, with <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>. Broadcasts call it once per class,
+with all the queues of that class. Subclasses inherit the override: if one of them redefines <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, it
+must redefine this method too.</p>
+<p>If it is cancelled, each message may have been pushed or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>pushes</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><em>Sequence</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em>[</em><a class="reference internal" href="#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><em>Queue</em></a><em>[</em><a class="reference internal" href="#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a><em>, </em><a class="reference internal" href="#eric_sse.message.MOut" title="eric_sse.message.MOut"><em>MOut</em></a><em>]</em><em>, </em><a class="reference internal" href="#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a><em>]</em><em>]</em>) – Pairs of queue and message. Queues are instances of this very class.</p>
@@ -1257,26 +1269,6 @@ redefine this method too.</p>
 </dl>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queues.Queue.wait_pop">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">wait_pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.Queue.wait_pop" title="Link to this definition">#</a></dt>
-<dd><p>Waits for the next message without blocking the event loop.</p>
-<p>The default implementation runs <a class="reference internal" href="#eric_sse.queues.Queue.pop" title="eric_sse.queues.Queue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with <strong>timeout</strong> in a worker thread, so it takes one thread
-per waiting call. Override it with a native async wait when possible.</p>
-<p>Cancelling it doesn’t stop that thread, that keeps waiting until <strong>timeout</strong>. If it gets a message, it puts it
-back with <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, so at the end of the queue. Override this method if <a class="reference internal" href="#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> doesn’t accept what
-<a class="reference internal" href="#eric_sse.queues.Queue.pop" title="eric_sse.queues.Queue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message.</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#eric_sse.message.MOut" title="eric_sse.message.MOut"><em>MOut</em></a></p>
-</dd>
-</dl>
-<p>Raises a <a class="reference internal" href="exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a> if no message arrives within <strong>timeout</strong>.</p>
-</dd></dl>
-
 </dd></dl>
 
 <dl class="py class">
@@ -1284,9 +1276,10 @@ back with <a class="reference internal" href="#eric_sse.queues.Queue.push" title
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">InMemoryQueue</span></span><a class="headerlink" href="#eric_sse.queues.InMemoryQueue" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a>[<a class="reference internal" href="#eric_sse.message.M" title="eric_sse.message.M"><code class="xref py py-obj docutils literal notranslate"><span class="pre">M</span></code></a>, <a class="reference internal" href="#eric_sse.message.M" title="eric_sse.message.M"><code class="xref py py-obj docutils literal notranslate"><span class="pre">M</span></code></a>]</p>
 <p>In memory implementation. Not durable: its messages live in the current process only.</p>
-<p>It has a single consumer, as a queue belongs to one listener: concurrent <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.wait_pop" title="eric_sse.queues.InMemoryQueue.wait_pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_pop()</span></code></a> calls on the same
-queue are not supported. <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.wait_pop" title="eric_sse.queues.InMemoryQueue.wait_pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_pop()</span></code></a> waits natively, without threads or polling.
-<a class="reference internal" href="#eric_sse.queues.InMemoryQueue.push" title="eric_sse.queues.InMemoryQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> can be called from any thread.</p>
+<p>It has a single consumer, as a queue belongs to one listener: concurrent <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.pop" title="eric_sse.queues.InMemoryQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> calls with a timeout on the same
+queue are not supported.</p>
+<p>It is not thread-safe. From other threads use the event loop of its consumer, e.g.
+<code class="docutils literal notranslate"><span class="pre">asyncio.run_coroutine_threadsafe(channel.dispatch(connection_id,</span> <span class="pre">message),</span> <span class="pre">loop)</span></code>.</p>
 <p>It can’t be serialised (e.g. pickled), so it can only be persisted with storages that keep objects
 in process, such as <a class="reference internal" href="persistence.html#eric_sse.repository.InMemoryStorage" title="eric_sse.repository.InMemoryStorage"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryStorage</span></code></a>.</p>
 <dl class="py method">
@@ -1295,12 +1288,30 @@ in process, such as <a class="reference internal" href="persistence.html#eric_ss
 <dd></dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queues.InMemoryQueue.pop">
-<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.InMemoryQueue.pop" title="Link to this definition">#</a></dt>
-<dd><p>Next message from the queue.</p>
+<dt class="sig sig-object py" id="eric_sse.queues.InMemoryQueue.push">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.InMemoryQueue.push" title="Link to this definition">#</a></dt>
+<dd><p>Adds a message. If it is cancelled, the message may have been pushed or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns immediately.</p>
+<dd class="field-odd"><p><strong>message</strong> (<a class="reference internal" href="#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.queues.InMemoryQueue.pop">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.InMemoryQueue.pop" title="Link to this definition">#</a></dt>
+<dd><p>Next message from the queue.</p>
+<p>If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. <a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>
+helps with it, see <code class="docutils literal notranslate"><span class="pre">SqliteQueue</span></code> in <code class="docutils literal notranslate"><span class="pre">examples/tutorial_kv_storage.py</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a></p>
@@ -1308,57 +1319,6 @@ in process, such as <a class="reference internal" href="persistence.html#eric_ss
 </dl>
 <p>Raises a <a class="reference internal" href="exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a> if no message is available, after waiting
 <strong>timeout</strong> seconds.</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queues.InMemoryQueue.push">
-<span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.InMemoryQueue.push" title="Link to this definition">#</a></dt>
-<dd><dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>message</strong> (<a class="reference internal" href="#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>)</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queues.InMemoryQueue.push_async">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push_async</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.InMemoryQueue.push_async" title="Link to this definition">#</a></dt>
-<dd><p>Pushes a message without blocking the event loop.</p>
-<p>The default implementation runs <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.push" title="eric_sse.queues.InMemoryQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> in a worker thread. Override it with a native async push when
-possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
-them redefines <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.push" title="eric_sse.queues.InMemoryQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, it must redefine this method too.</p>
-<p>If it is cancelled, the message may have been pushed or not.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>message</strong> (<a class="reference internal" href="#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>)</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queues.InMemoryQueue.wait_pop">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">wait_pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queues.InMemoryQueue.wait_pop" title="Link to this definition">#</a></dt>
-<dd><p>Waits for the next message without blocking the event loop.</p>
-<p>The default implementation runs <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.pop" title="eric_sse.queues.InMemoryQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with <strong>timeout</strong> in a worker thread, so it takes one thread
-per waiting call. Override it with a native async wait when possible.</p>
-<p>Cancelling it doesn’t stop that thread, that keeps waiting until <strong>timeout</strong>. If it gets a message, it puts it
-back with <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.push" title="eric_sse.queues.InMemoryQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, so at the end of the queue. Override this method if <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.push" title="eric_sse.queues.InMemoryQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> doesn’t accept what
-<a class="reference internal" href="#eric_sse.queues.InMemoryQueue.pop" title="eric_sse.queues.InMemoryQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message.</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a></p>
-</dd>
-</dl>
-<p>Raises a <a class="reference internal" href="exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a> if no message arrives within <strong>timeout</strong>.</p>
 </dd></dl>
 
 </dd></dl>
@@ -1373,7 +1333,8 @@ back with <a class="reference internal" href="#eric_sse.queues.InMemoryQueue.pus
 <p>Base class for listeners.</p>
 <p>Generic on the type of messages it handles, e.g. <code class="docutils literal notranslate"><span class="pre">MessageQueueListener[SignedMessage]</span></code>. Plain
 <code class="docutils literal notranslate"><span class="pre">MessageQueueListener</span></code> handles any message.</p>
-<p>Optionally you can override on_message method if you need to inject code at message delivery time.</p>
+<p>Optionally you can override <a class="reference internal" href="#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a> if you need to inject code at message delivery time.
+To process messages in parallel, see <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.listener.MessageQueueListener.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.listener.MessageQueueListener.__init__" title="Link to this definition">#</a></dt>
@@ -1401,14 +1362,29 @@ dispatch messages.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.listener.MessageQueueListener.on_message">
-<span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.listener.MessageQueueListener.on_message" title="Link to this definition">#</a></dt>
-<dd><p>Event handler. It executes when a message is delivered to client</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.listener.MessageQueueListener.on_message" title="Link to this definition">#</a></dt>
+<dd><p>Event handler. The channel awaits it when a message is delivered, before returning the message to the client.</p>
+<p>It runs on the event loop: await what takes time, and run blocking code in a thread, e.g. with
+<code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code>. Meanwhile other connections go on, while the next messages of this one wait.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>msg</strong> (<a class="reference internal" href="#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.listener.MessageQueueListener.processor">
+<span class="sig-name descname"><span class="pre">processor</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.listener.MessageQueueListener.processor" title="Link to this definition">#</a></dt>
+<dd><p>Function <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingChannel.process_queue" title="eric_sse.prefabs.DataProcessingChannel.process_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process_queue()</span></code></a> runs in its executor for every message.</p>
+<p>Raises a TypeError by default, as only a <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a> can process messages.
+A listener that wraps another one should delegate it, as <a class="reference internal" href="profiling.html#eric_sse.profiling.ProfiledListener" title="eric_sse.profiling.ProfiledListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">ProfiledListener</span></code></a> does.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><em>Callable</em></a>[[<a class="reference internal" href="#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>], None]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1525,6 +1501,7 @@ dispatch messages.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.add_queuing_error_handler"><code class="docutils literal notranslate"><span class="pre">add_queuing_error_handler()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.add_listener_error_handler"><code class="docutils literal notranslate"><span class="pre">add_listener_error_handler()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel._check_registered"><code class="docutils literal notranslate"><span class="pre">_check_registered()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel._pop_next"><code class="docutils literal notranslate"><span class="pre">_pop_next()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel._on_listener_error"><code class="docutils literal notranslate"><span class="pre">_on_listener_error()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
@@ -1543,10 +1520,8 @@ dispatch messages.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.add_connection"><code class="docutils literal notranslate"><span class="pre">add_connection()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.register_listener"><code class="docutils literal notranslate"><span class="pre">register_listener()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.register_connection"><code class="docutils literal notranslate"><span class="pre">register_connection()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.deliver_next"><code class="docutils literal notranslate"><span class="pre">deliver_next()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.wait_next"><code class="docutils literal notranslate"><span class="pre">wait_next()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.dispatch"><code class="docutils literal notranslate"><span class="pre">dispatch()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.dispatch_async"><code class="docutils literal notranslate"><span class="pre">dispatch_async()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.broadcast"><code class="docutils literal notranslate"><span class="pre">broadcast()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.get_connection"><code class="docutils literal notranslate"><span class="pre">get_connection()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.entities.AbstractChannel.get_connections"><code class="docutils literal notranslate"><span class="pre">get_connections()</span></code></a></li>
@@ -1569,19 +1544,15 @@ dispatch messages.</p>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-eric_sse.queues">Queues</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue"><code class="docutils literal notranslate"><span class="pre">Queue</span></code></a><ul class="nav section-nav flex-column">
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.push_async"><code class="docutils literal notranslate"><span class="pre">push_async()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.push_to_many"><code class="docutils literal notranslate"><span class="pre">push_to_many()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.Queue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue"><code class="docutils literal notranslate"><span class="pre">InMemoryQueue</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.push_async"><code class="docutils literal notranslate"><span class="pre">push_async()</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queues.InMemoryQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -1591,6 +1562,7 @@ dispatch messages.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.on_registered"><code class="docutils literal notranslate"><span class="pre">on_registered()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.on_message"><code class="docutils literal notranslate"><span class="pre">on_message()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.processor"><code class="docutils literal notranslate"><span class="pre">processor()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.start"><code class="docutils literal notranslate"><span class="pre">start()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.stop"><code class="docutils literal notranslate"><span class="pre">stop()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.listener.MessageQueueListener.is_running"><code class="docutils literal notranslate"><span class="pre">is_running()</span></code></a></li>

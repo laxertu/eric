@@ -6,7 +6,7 @@ class InvalidConnectionException(Exception):
 
 
 class StoppedListenerException(Exception):
-    """Raised when waiting for messages of a listener that is not running, see :meth:`~eric_sse.entities.AbstractChannel.deliver_next` and :meth:`~eric_sse.entities.AbstractChannel.wait_next`."""
+    """Raised when waiting for messages of a listener that is not running, see :meth:`~eric_sse.entities.AbstractChannel.wait_next`."""
     def __init__(self, connection_id: str):
         super().__init__(f'Listener of connection {connection_id} is not running')
 
@@ -33,7 +33,8 @@ class RepositoryError(Exception):
     """
     Raised when an unexpected error occurs while trying to fetch messages from a queue.
 
-    Concrete implementations of :class:`~eric_sse.persistence.ObjectRepositoryInterface` should wrap here the unexpected exceptions they catch before raising.
+    Concrete implementations of :class:`~eric_sse.interfaces.ChannelRepositoryInterface` and the other repository interfaces
+    should wrap here the unexpected exceptions they catch before raising.
     """
     ...
 

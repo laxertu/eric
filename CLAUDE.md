@@ -39,8 +39,8 @@ Performance is a critical requirement, in memory and with a remote backend such 
 - Don't make a common operation slower than in the last release without the maintainer's agreement. Measure before and
   after, also in memory.
 
-Not all the code meets the first two yet, e.g. `persist` makes calls per connection, and `broadcast` blocks until the
-backend answers: don't take it as a model.
+Not all the code meets the first one yet: `ReliableQueue.requeue_expired()` makes calls per expired message. Don't take it
+as a model.
 
 ## Commands
 
@@ -51,7 +51,7 @@ backend answers: don't take it as a model.
 Include how to run a single test. -->
 
 - Tests: `./run_tests.sh`
-- Update docs: `./update_docs.sh`
+- Update docs: `./update_docs.sh`. It first archives those of the last release, see `archive_docs.sh`: run `git fetch` before.
 
 ## Conventions
 

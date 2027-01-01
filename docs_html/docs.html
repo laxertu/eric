@@ -214,13 +214,16 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -374,10 +377,14 @@
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-first-example">A first example</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-model">The model</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-a-message-travels">How a message travels</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#from-async-code">From async code</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-a-message-travels">How a message travels</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#when-a-client-leaves-or-comes-back">When a client leaves or comes back</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-to-await">What to await</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#prefabs">Prefabs</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#making-it-yours">Making it yours</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#writing-a-queue-or-a-storage">Writing a queue or a storage</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-to-go-next">Where to go next</a></li>
 </ul>
             </nav>
@@ -397,6 +404,7 @@
 Server Sent Events, so a web server can return a channel’s stream as it is.</p>
 <p>Everything works in memory out of the box. Persistence, durable queues, error handling and custom channels are
 optional parts you add when you need them.</p>
+<p>Coming from version 3? See <a class="reference internal" href="upgrading_4.html"><span class="doc">Upgrading to 4.0</span></a>.</p>
 <section id="a-first-example">
 <h2>A first example<a class="headerlink" href="#a-first-example" title="Link to this heading">#</a></h2>
 <p>The following code creates a channel, subscribes to it, sends a message and streams it.
@@ -408,9 +416,10 @@ optional parts you add when you need them.</p>
 
 <span class="n">channel</span> <span class="o">=</span> <span class="n">SSEChannel</span><span class="p">()</span>
 <span class="n">connection</span> <span class="o">=</span> <span class="n">channel</span><span class="o">.</span><span class="n">add_connection</span><span class="p">()</span>
-<span class="n">channel</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">connection</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'welcome'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="s1">'Hello!'</span><span class="p">))</span>
 
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">await</span> <span class="n">channel</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">connection</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'welcome'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="s1">'Hello!'</span><span class="p">))</span>
+
     <span class="k">async</span> <span class="k">for</span> <span class="n">sse_event</span> <span class="ow">in</span> <span class="n">channel</span><span class="o">.</span><span class="n">message_stream</span><span class="p">(</span><span class="n">connection</span><span class="o">.</span><span class="n">id</span><span class="p">):</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Received message: </span><span class="si">{</span><span class="n">sse_event</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
 
@@ -455,26 +464,45 @@ channel adapts it to its output format.</p></li>
 <ul class="simple">
 <li><p><a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.message_stream" title="eric_sse.entities.AbstractChannel.message_stream"><code class="xref py py-meth docutils literal notranslate"><span class="pre">message_stream()</span></code></a>: an async stream, what a web server returns to a client.
 It starts the listener, waits for messages without consuming CPU, and ends when the listener is stopped.</p></li>
-<li><p><a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.deliver_next" title="eric_sse.entities.AbstractChannel.deliver_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">deliver_next()</span></code></a> and
-<a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.wait_next" title="eric_sse.entities.AbstractChannel.wait_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_next()</span></code></a>: one message at a time, synchronous or async, for code that
-pulls messages itself. They require a started listener.</p></li>
-<li><p><a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingChannel.process_queue" title="eric_sse.prefabs.DataProcessingChannel.process_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process_queue()</span></code></a>: runs the listener on every queued message in parallel,
-in an executor, see <a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingChannel" title="eric_sse.prefabs.DataProcessingChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingChannel</span></code></a>.</p></li>
+<li><p><a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.wait_next" title="eric_sse.entities.AbstractChannel.wait_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_next()</span></code></a>: one message at a time, for code that pulls messages itself.
+<code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">channel.wait_next(connection_id,</span> <span class="pre">5)</span></code> waits up to 5 seconds. With 0 it takes a message already queued, or raises a
+<a class="reference internal" href="reference/exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a> at once. It requires a started listener.</p></li>
+<li><p><a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingChannel.process_queue" title="eric_sse.prefabs.DataProcessingChannel.process_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process_queue()</span></code></a>: processes the queued messages in parallel, in an executor,
+and ends when the queue is empty. It’s for heavy work: the listener must be a
+<a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a>, whose plain <a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a>
+is called instead of <code class="docutils literal notranslate"><span class="pre">on_message</span></code>. It requires a started listener too.</p></li>
+</ul>
+<section id="when-a-client-leaves-or-comes-back">
+<h3>When a client leaves or comes back<a class="headerlink" href="#when-a-client-leaves-or-comes-back" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>A client leaves</strong>: the web server cancels its stream. A message waiting in the queue stays there, but the one that
+<code class="docutils literal notranslate"><span class="pre">on_message</span></code> is handling at that moment is lost, unless the queue is a <a class="reference internal" href="reliable_queue.html"><span class="doc">ReliableQueue</span></a>.</p></li>
+<li><p><strong>A connection is replaced</strong>: a stream belongs to the connection it started with, and so does a <code class="docutils literal notranslate"><span class="pre">process_queue</span></code>. If
+<a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.register_connection" title="eric_sse.entities.AbstractChannel.register_connection"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_connection()</span></code></a> puts another connection with the same id in its place, they
+end with an <a class="reference internal" href="reference/exceptions.html#eric_sse.exception.InvalidConnectionException" title="eric_sse.exception.InvalidConnectionException"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidConnectionException</span></code></a>, as if the connection had been removed. If both
+connections use the same queue, a stream that was already waiting may still take one message of the new client.</p></li>
 </ul>
 </section>
-<section id="from-async-code">
-<h2>From async code<a class="headerlink" href="#from-async-code" title="Link to this heading">#</a></h2>
-<p>Waiting for messages is always async. Sending and persisting are plain methods, so with a remote backend, such as Redis,
-they block the event loop, and with it every other client, until the backend answers. In memory there is nothing to
-wait for: call them directly.</p>
-<p>With a remote backend:</p>
+</section>
+<section id="what-to-await">
+<h2>What to await<a class="headerlink" href="#what-to-await" title="Link to this heading">#</a></h2>
+<p><strong>If you await it, it may wait for a backend. If it is a plain method, it never does.</strong></p>
+<p>You don’t need to know which queue or storage is behind a channel: the code is the same in memory and with a remote
+backend, and waiting never blocks the event loop.</p>
 <ul class="simple">
-<li><p>to send to one connection, use <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.dispatch_async" title="eric_sse.entities.AbstractChannel.dispatch_async"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dispatch_async()</span></code></a>;</p></li>
-<li><p>run anything else in a thread, e.g. <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">asyncio.to_thread(channel.broadcast,</span> <span class="pre">message)</span></code>. If several of them can add,
-remove or load connections of the same channel, use an executor with a single thread, so that they run one at a time.</p></li>
+<li><p><strong>Await</strong> everything that sends, delivers, stores or loads: <code class="docutils literal notranslate"><span class="pre">dispatch</span></code>, <code class="docutils literal notranslate"><span class="pre">broadcast</span></code>, <code class="docutils literal notranslate"><span class="pre">wait_next</span></code>, and all the methods
+of queues, storages and repositories except <code class="docutils literal notranslate"><span class="pre">create</span></code>.</p></li>
+<li><p><strong>Call</strong> the rest: <code class="docutils literal notranslate"><span class="pre">add_connection</span></code>, <code class="docutils literal notranslate"><span class="pre">remove_connection</span></code>, a listener’s <code class="docutils literal notranslate"><span class="pre">start</span></code> and <code class="docutils literal notranslate"><span class="pre">stop</span></code>, a repository’s <code class="docutils literal notranslate"><span class="pre">create</span></code>.</p></li>
 </ul>
-<p>Hooks, error handlers and <code class="docutils literal notranslate"><span class="pre">on_message</span></code> are plain methods too, and usually run on the event loop: they must not wait for
-anything slow.</p>
+<p>What you write follows the same rule. <code class="docutils literal notranslate"><span class="pre">on_message</span></code> and error handlers are <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>: they can await anything, e.g. send
+another message. Channel hooks, such as <code class="docutils literal notranslate"><span class="pre">before_dispatch</span></code>, are plain methods that run on the event loop, so they must not
+wait for anything.</p>
+<p>Channels belong to one event loop. From another thread, hand the call over to that loop:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># loop is the one where the channel is used: asyncio.get_running_loop(), called there</span>
+<span class="n">future</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">run_coroutine_threadsafe</span><span class="p">(</span><span class="n">channel</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">connection_id</span><span class="p">,</span> <span class="n">message</span><span class="p">),</span> <span class="n">loop</span><span class="p">)</span>
+<span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>  <span class="c1"># Optional: waits until it's sent, and raises its errors. Never call it in the loop's own thread</span>
+</pre></div>
+</div>
 </section>
 <section id="prefabs">
 <h2>Prefabs<a class="headerlink" href="#prefabs" title="Link to this heading">#</a></h2>
@@ -501,27 +529,27 @@ processes through a Unix socket.</p></li>
 <tr class="row-even"><td><p>What happens when a message arrives</p></td>
 <td><p>Subclass <a class="reference internal" href="reference/entities.html#eric_sse.listener.MessageQueueListener" title="eric_sse.listener.MessageQueueListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">MessageQueueListener</span></code></a> and override <a class="reference internal" href="reference/entities.html#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>The output format</p></td>
+<tr class="row-odd"><td><p>How messages are processed in parallel</p></td>
+<td><p>Subclass <a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a> and implement <a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a></p></td>
+</tr>
+<tr class="row-even"><td><p>The output format</p></td>
 <td><p>Override <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.adapt" title="eric_sse.entities.AbstractChannel.adapt"><code class="xref py py-meth docutils literal notranslate"><span class="pre">adapt()</span></code></a> and
 <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.adapt_error" title="eric_sse.entities.AbstractChannel.adapt_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">adapt_error()</span></code></a>, or extend
 <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel" title="eric_sse.entities.AbstractChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">AbstractChannel</span></code></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Channel behaviour: subscriptions, streams, filtering, errors</p></td>
+<tr class="row-odd"><td><p>Channel behaviour: subscriptions, streams, filtering, errors</p></td>
 <td><p>Override the channel’s hooks, e.g. <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.on_connection_added" title="eric_sse.entities.AbstractChannel.on_connection_added"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_connection_added()</span></code></a>,
 <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.on_stream_end" title="eric_sse.entities.AbstractChannel.on_stream_end"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_stream_end()</span></code></a>, <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.before_dispatch" title="eric_sse.entities.AbstractChannel.before_dispatch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_dispatch()</span></code></a>,
 <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.on_error" title="eric_sse.entities.AbstractChannel.on_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_error()</span></code></a>. They do nothing by default</p></td>
 </tr>
-<tr class="row-odd"><td><p>Where messages wait, e.g. a durable backend</p></td>
-<td><p>Implement a <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a>: only <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue.push" title="eric_sse.queues.Queue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> and <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue.pop" title="eric_sse.queues.Queue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> are required.
-With a remote backend, override <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue.push_async" title="eric_sse.queues.Queue.push_async"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push_async()</span></code></a> and <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue.wait_pop" title="eric_sse.queues.Queue.wait_pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_pop()</span></code></a>
-to use no threads, and <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue.push_to_many" title="eric_sse.queues.Queue.push_to_many"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push_to_many()</span></code></a> to make broadcasts faster</p></td>
+<tr class="row-even"><td><p>Where messages wait, e.g. a durable backend</p></td>
+<td><p>Implement a <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a>: <code class="docutils literal notranslate"><span class="pre">push</span></code> and <code class="docutils literal notranslate"><span class="pre">pop(timeout)</span></code>, see <a class="reference internal" href="#writing-a-backend"><span class="std std-ref">Writing a queue or a storage</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Where channels and connections are stored</p></td>
+<tr class="row-odd"><td><p>Where channels and connections are stored</p></td>
 <td><p>Implement a <a class="reference internal" href="reference/persistence.html#eric_sse.repository.KvStorage" title="eric_sse.repository.KvStorage"><code class="xref py py-class docutils literal notranslate"><span class="pre">KvStorage</span></code></a> and give it to a
-<a class="reference internal" href="reference/persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a>, see <a class="reference internal" href="persistence.html"><span class="doc">Persistence</span></a>. Override
-<a class="reference internal" href="reference/persistence.html#eric_sse.repository.KvStorage.fetch_many" title="eric_sse.repository.KvStorage.fetch_many"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fetch_many()</span></code></a> if it can read many keys at once</p></td>
+<a class="reference internal" href="reference/persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a>, see <a class="reference internal" href="persistence.html"><span class="doc">Persistence</span></a> and <a class="reference internal" href="#writing-a-backend"><span class="std std-ref">Writing a queue or a storage</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>What happens when a queue or a listener fails</p></td>
+<tr class="row-even"><td><p>What happens when a queue or a listener fails</p></td>
 <td><p>Register error handlers, see <a class="reference internal" href="error_handling.html"><span class="doc">Error handling</span></a>, or use the <a class="reference internal" href="dead_letter.html"><span class="doc">Dead Letter</span></a> and <a class="reference internal" href="reliable_queue.html"><span class="doc">Reliable Queue</span></a>
 patterns</p></td>
 </tr>
@@ -533,6 +561,83 @@ never implicitly. Messages are stored by queues themselves, so sending never nee
 <p>When you write your own storage, queue or channel, check it with the test suites in <a class="reference internal" href="contracts.html"><span class="doc">Verifying custom implementations</span></a>. <a class="reference internal" href="howto_repository.html"><span class="doc">How to test a custom channel repository</span></a>
 shows how, step by step.</p>
 </section>
+<section id="writing-a-queue-or-a-storage">
+<span id="writing-a-backend"></span><h2>Writing a queue or a storage<a class="headerlink" href="#writing-a-queue-or-a-storage" title="Link to this heading">#</a></h2>
+<p>All their methods are <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Class</p></th>
+<th class="head"><p>Required</p></th>
+<th class="head"><p>Optional, to make fewer calls</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">push</span></code>, <code class="docutils literal notranslate"><span class="pre">pop(timeout)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">push_to_many</span></code>, used by broadcasts</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="reference/persistence.html#eric_sse.repository.KvStorage" title="eric_sse.repository.KvStorage"><code class="xref py py-class docutils literal notranslate"><span class="pre">KvStorage</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fetch_one</span></code>, <code class="docutils literal notranslate"><span class="pre">fetch_by_prefix</span></code>, <code class="docutils literal notranslate"><span class="pre">upsert</span></code>, <code class="docutils literal notranslate"><span class="pre">delete</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fetch_many</span></code>, <code class="docutils literal notranslate"><span class="pre">upsert_many</span></code>, <code class="docutils literal notranslate"><span class="pre">delete_many</span></code>, used to load, persist and delete the connections of a channel</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Start with the required ones. By default, the optional ones call them once per item.</p>
+<p>Two rules apply to every method:</p>
+<ol class="arabic simple">
+<li><p><strong>Don’t block the event loop.</strong> Use an async client, or run a blocking one in threads.</p></li>
+<li><p><strong>Change nothing after a cancellation.</strong> When a client leaves, its task is cancelled, and with it the call to your
+backend. Once the call has ended, it must write nothing more, and a message that <code class="docutils literal notranslate"><span class="pre">pop</span></code> has already taken must go
+back to the queue.</p></li>
+</ol>
+<p>With an async client, check what it does when a call is cancelled: it must wait for the answer, or really cancel the
+request. If it only stops waiting, a request already sent may be applied after the call has ended and, for example, bring
+back a deleted channel. Threads have the same problem, as they go on after a cancellation.</p>
+<p><a class="reference internal" href="reference/cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a> waits for the work to end before letting the cancellation through. It works with
+threads, as here, and with coroutines:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.cancellation</span><span class="w"> </span><span class="kn">import</span> <span class="n">finish</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.exception</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoMessagesException</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.queues</span><span class="w"> </span><span class="kn">import</span> <span class="n">Queue</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">in_thread</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">run_in_executor</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">function</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">MyQueue</span><span class="p">(</span><span class="n">Queue</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">client</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">client</span> <span class="o">=</span> <span class="n">client</span>  <span class="c1"># Its methods block</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">push</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+        <span class="k">await</span> <span class="n">finish</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">in_thread</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">put</span><span class="p">,</span> <span class="n">message</span><span class="p">))</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="n">deadline</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">+</span> <span class="n">timeout</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="c1"># undo is called only after a cancellation, with what take() returned</span>
+            <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="n">finish</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">in_thread</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">take</span><span class="p">),</span> <span class="n">undo</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">give_back</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">message</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">message</span>
+            <span class="k">if</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">NoMessagesException</span>
+            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.05</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">give_back</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">in_thread</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_put_back</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_put_back</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">message</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">put_first</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>With threads, return the future of <code class="docutils literal notranslate"><span class="pre">run_in_executor</span></code>, as above. With a coroutine, such as <code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code> or a call
+to an async client, the work may run twice when the application shuts down, so it must tolerate it. Don’t wait for messages
+inside <code class="docutils literal notranslate"><span class="pre">finish</span></code>, and give timeouts to remote calls, because a cancelled task doesn’t end until <code class="docutils literal notranslate"><span class="pre">finish</span></code> does.
+<a class="reference internal" href="tutorial_kv_storage.html"><span class="doc">Persistence with a custom KvStorage</span></a> has a complete queue and storage.</p>
+</section>
 <section id="where-to-go-next">
 <h2>Where to go next<a class="headerlink" href="#where-to-go-next" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -540,6 +645,7 @@ shows how, step by step.</p>
 <li><p><a class="reference internal" href="persistence.html"><span class="doc">Persistence</span></a>, <a class="reference internal" href="error_handling.html"><span class="doc">Error handling</span></a>, <a class="reference internal" href="dead_letter.html"><span class="doc">Dead Letter</span></a>, <a class="reference internal" href="reliable_queue.html"><span class="doc">Reliable Queue</span></a> and <a class="reference internal" href="contracts.html"><span class="doc">Verifying custom implementations</span></a>: one
 topic each.</p></li>
 <li><p><a class="reference internal" href="class_reference.html"><span class="doc">Class reference</span></a>: every class, generated from the source code.</p></li>
+<li><p><a class="reference internal" href="upgrading_4.html"><span class="doc">Upgrading to 4.0</span></a>: what to change in code written for version 3.</p></li>
 </ul>
 <div class="toctree-wrapper compound">
 </div>
@@ -595,10 +701,14 @@ topic each.</p></li>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-first-example">A first example</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-model">The model</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-a-message-travels">How a message travels</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#from-async-code">From async code</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-a-message-travels">How a message travels</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#when-a-client-leaves-or-comes-back">When a client leaves or comes back</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-to-await">What to await</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#prefabs">Prefabs</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#making-it-yours">Making it yours</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#writing-a-queue-or-a-storage">Writing a queue or a storage</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-to-go-next">Where to go next</a></li>
 </ul>
   </nav></div>

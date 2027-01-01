@@ -214,13 +214,16 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -391,34 +394,39 @@
 <p>Errors raised by queues and listeners are passed to error handlers registered on the channel.
 Then the channel either re-raises them or, where it swallows them (e.g. a listener’s <code class="docutils literal notranslate"><span class="pre">on_message</span></code>, or a push during a broadcast), logs them.</p>
 <p>A handler that fails is logged too, and affects neither delivery nor the other handlers.</p>
+<p>Their methods are async and the channel awaits them, so the operation that failed ends after them: don’t block the event
+loop, and keep them short.</p>
 <p>Handlers are not persisted: register them on each channel, or once on a
 <a class="reference internal" href="reference/persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a>, that registers them on every channel it creates or loads.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">ListenerErrorHandler</span>
 
 <span class="k">class</span><span class="w"> </span><span class="nc">AlertOnFailure</span><span class="p">(</span><span class="n">ListenerErrorHandler</span><span class="p">):</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">handle_on_message_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">connection_id</span><span class="p">,</span> <span class="n">msg</span><span class="p">,</span> <span class="n">exception</span><span class="p">):</span>
-        <span class="n">send_alert</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">connection_id</span><span class="si">}</span><span class="s1"> failed on </span><span class="si">{</span><span class="n">msg</span><span class="o">.</span><span class="n">type</span><span class="si">}</span><span class="s1">: </span><span class="si">{</span><span class="n">exception</span><span class="si">!r}</span><span class="s1">'</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">handle_on_message_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">connection_id</span><span class="p">,</span> <span class="n">msg</span><span class="p">,</span> <span class="n">exception</span><span class="p">):</span>
+        <span class="k">await</span> <span class="n">send_alert</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">connection_id</span><span class="si">}</span><span class="s1"> failed on </span><span class="si">{</span><span class="n">msg</span><span class="o">.</span><span class="n">type</span><span class="si">}</span><span class="s1">: </span><span class="si">{</span><span class="n">exception</span><span class="si">!r}</span><span class="s1">'</span><span class="p">)</span>
 
 <span class="n">channel</span><span class="o">.</span><span class="n">add_listener_error_handler</span><span class="p">(</span><span class="n">AlertOnFailure</span><span class="p">())</span>
 </pre></div>
 </div>
-<p><a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingChannel" title="eric_sse.prefabs.DataProcessingChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingChannel</span></code></a> handles errors the same way, running listeners in an executor: listener
-errors are handled in the channel’s process, and queue errors are re-raised after the messages already popped are
-processed.</p>
+<p><a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingChannel" title="eric_sse.prefabs.DataProcessingChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingChannel</span></code></a> handles errors the same way when
+<a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a> runs in an executor: its errors are handled in the channel’s
+process, and queue errors are re-raised after the messages already popped are processed.</p>
+<p>A cancellation is not an error: if a client leaves while <code class="docutils literal notranslate"><span class="pre">on_message</span></code> is running, handlers are not called.</p>
 <p>Subclasses that notify listeners their own way get the same behaviour by popping with
 <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel._pop_next" title="eric_sse.entities.AbstractChannel._pop_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">_pop_next()</span></code></a> and passing listener errors to
-<a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel._on_listener_error" title="eric_sse.entities.AbstractChannel._on_listener_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">_on_listener_error()</span></code></a>.</p>
+<a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel._on_listener_error" title="eric_sse.entities.AbstractChannel._on_listener_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">_on_listener_error()</span></code></a>. Await both. If they consume a connection for a while, they
+should call <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel._check_registered" title="eric_sse.entities.AbstractChannel._check_registered"><code class="xref py py-meth docutils literal notranslate"><span class="pre">_check_registered()</span></code></a> before each pop, to end when it’s replaced.</p>
 <p>See <a class="reference internal" href="dead_letter.html"><span class="doc">Dead Letter</span></a> for a handler that implements a common pattern.</p>
 </section>
 <section id="stream-errors">
 <h1>Stream errors<a class="headerlink" href="#stream-errors" title="Link to this heading">#</a></h1>
-<p><a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.message_stream" title="eric_sse.entities.AbstractChannel.message_stream"><code class="xref py py-meth docutils literal notranslate"><span class="pre">message_stream()</span></code></a> doesn’t raise: it yields errors to the client, formatted by
+<p>Once started, <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.message_stream" title="eric_sse.entities.AbstractChannel.message_stream"><code class="xref py py-meth docutils literal notranslate"><span class="pre">message_stream()</span></code></a> doesn’t raise: it yields errors to the client, formatted by
 <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.adapt_error" title="eric_sse.entities.AbstractChannel.adapt_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">adapt_error()</span></code></a>, as messages are formatted by
 <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.adapt" title="eric_sse.entities.AbstractChannel.adapt"><code class="xref py py-meth docutils literal notranslate"><span class="pre">adapt()</span></code></a>.</p>
 <ul class="simple">
 <li><p>An <a class="reference internal" href="reference/exceptions.html#eric_sse.exception.InvalidConnectionException" title="eric_sse.exception.InvalidConnectionException"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidConnectionException</span></code></a>, an <a class="reference internal" href="reference/exceptions.html#eric_sse.exception.InvalidChannelException" title="eric_sse.exception.InvalidChannelException"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidChannelException</span></code></a>
-or a <a class="reference internal" href="reference/exceptions.html#eric_sse.exception.StoppedListenerException" title="eric_sse.exception.StoppedListenerException"><code class="xref py py-class docutils literal notranslate"><span class="pre">StoppedListenerException</span></code></a> is yielded as it is, and the stream ends. A listener stopped while the stream waits ends it with no error: the stream notices it after
-the wait.</p></li>
+or a <a class="reference internal" href="reference/exceptions.html#eric_sse.exception.StoppedListenerException" title="eric_sse.exception.StoppedListenerException"><code class="xref py py-class docutils literal notranslate"><span class="pre">StoppedListenerException</span></code></a> is yielded as it is, and the stream ends. The first one means
+that the connection has been removed, or replaced by another one with the same id. A listener stopped while the stream
+waits ends it with no error: the stream notices it after the wait.</p></li>
 <li><p>Any other error is logged and yielded as an <a class="reference internal" href="reference/exceptions.html#eric_sse.exception.InternalStreamError" title="eric_sse.exception.InternalStreamError"><code class="xref py py-class docutils literal notranslate"><span class="pre">InternalStreamError</span></code></a>, so that its details,
 e.g. a backend address, don’t reach clients. <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.on_error" title="eric_sse.entities.AbstractChannel.on_error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_error()</span></code></a> decides whether the
 stream goes on, after a pause of <a class="reference internal" href="reference/entities.html#eric_sse.entities.AbstractChannel.wait_timeout_seconds" title="eric_sse.entities.AbstractChannel.wait_timeout_seconds"><code class="xref py py-attr docutils literal notranslate"><span class="pre">wait_timeout_seconds</span></code></a>.</p></li>

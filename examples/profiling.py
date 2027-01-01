@@ -1,3 +1,5 @@
+import asyncio
+
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.listener import MessageQueueListener
 from eric_sse.message import Message
@@ -13,17 +15,22 @@ channels = (
     .build()
 )
 
-channel = channels.create({})
-connection = channel.add_connection()
-connection.listener.start()
 
-for _ in range(100):
-    channel.dispatch(connection.id, Message(msg_type="test", msg_payload="test"))
-for _ in range(100):
-    channel.deliver_next(connection.id)
+async def main():
+    channel = channels.create({})
+    connection = channel.add_connection()
+    connection.listener.start()
 
-for connection in channel.get_connections():
+    for _ in range(100):
+        await channel.dispatch(connection.id, Message(msg_type="test", msg_payload="test"))
+    for _ in range(100):
+        await channel.wait_next(connection.id, 0)
+
     print(f'connection {connection.id}')
     print(f'  on_message: {connection.listener.on_message_stats.calls} calls, {connection.listener.on_message_stats.total_time:.6f} s')
     print(f'  push: {connection.queue.push_stats.calls} calls, mean {connection.queue.push_stats.mean_time:.6f} s')
     print(f'  pop: {connection.queue.pop_stats.calls} calls, mean {connection.queue.pop_stats.mean_time:.6f} s')
+
+
+if __name__ == '__main__':
+    asyncio.run(main())

@@ -91,13 +91,51 @@ Returns:
 * **Return type:**
   [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+<a id="eric_sse.prefabs.DataProcessingListener"></a>
+
+### *class* DataProcessingListener
+
+Bases: [`MessageQueueListener`](entities.md#eric_sse.listener.MessageQueueListener)[[`M`](entities.md#eric_sse.message.M)], [`ABC`](https://docs.python.org/3/library/abc.html#abc.ABC)
+
+Listener for [`DataProcessingChannel.process_queue()`](#eric_sse.prefabs.DataProcessingChannel.process_queue): implement [`process()`](#eric_sse.prefabs.DataProcessingListener.process).
+
+With a `ProcessPoolExecutor` it is pickled for every message, so it must not keep its channel or anything else that
+can’t be pickled, and changes made to it by [`process()`](#eric_sse.prefabs.DataProcessingListener.process) stay in the worker process.
+
+<a id="eric_sse.prefabs.DataProcessingListener.process"></a>
+
+#### *abstractmethod* process(msg)
+
+Processes a message. It is a plain method, as it runs in a thread or a process of the executor: it can block,
+and with threads it must be thread-safe.
+
+Only [`DataProcessingChannel.process_queue()`](#eric_sse.prefabs.DataProcessingChannel.process_queue) calls it. Other ways to consume messages, such as
+[`message_stream()`](entities.md#eric_sse.entities.AbstractChannel.message_stream), call `on_message()`.
+
+* **Parameters:**
+  **msg** ([*M*](entities.md#eric_sse.message.M))
+* **Return type:**
+  None
+
+<a id="eric_sse.prefabs.DataProcessingListener.processor"></a>
+
+#### processor()
+
+Function [`process_queue()`](#eric_sse.prefabs.DataProcessingChannel.process_queue) runs in its executor for every message.
+
+Raises a TypeError by default, as only a [`DataProcessingListener`](#eric_sse.prefabs.DataProcessingListener) can process messages.
+A listener that wraps another one should delegate it, as [`ProfiledListener`](profiling.md#eric_sse.profiling.ProfiledListener) does.
+
+* **Return type:**
+  [*Callable*](https://docs.python.org/3/library/typing.html#typing.Callable)[[[*M*](entities.md#eric_sse.message.M)], None]
+
 <a id="eric_sse.prefabs.DataProcessingChannel"></a>
 
 ### *class* DataProcessingChannel
 
 Bases: [`AbstractChannel`](entities.md#eric_sse.entities.AbstractChannel)[[`MIn`](entities.md#eric_sse.message.MIn), [`MOut`](entities.md#eric_sse.message.MOut)]
 
-Channel intended for concurrent processing of data.
+Channel intended for concurrent processing of data, by listeners that extend [`DataProcessingListener`](#eric_sse.prefabs.DataProcessingListener).
 
 Relies on [concurrent.futures.Executor](https://docs.python.org/3/library/concurrent.futures.html#concurrent.futures.Executor).
 Just override **adapt** method to control output returned to clients
@@ -126,13 +164,25 @@ Just override **adapt** method to control output returned to clients
 
 #### *async* process_queue(connection_id)
 
-Processes the messages in the queue of a given connection: runs its listener’s `on_message` concurrently in the executor,
-and yields each message, adapted, as soon as it’s processed. See **adapt** method.
+Processes the messages in the queue of a given connection: runs its listener’s
+[`process()`](#eric_sse.prefabs.DataProcessingListener.process) concurrently in the executor, and yields each message, adapted, as soon as it’s processed. See **adapt** method.
 
-Errors are handled as by [`deliver_next()`](entities.md#eric_sse.entities.AbstractChannel.deliver_next), in the channel’s process:
+A result can also wait for the message being taken from the queue at that moment, i.e. for a call to its backend.
+
+It ends when it finds the queue empty. At most **max_workers** messages are taken from the queue at a time, so the
+others are still there if the caller stops earlier. Those being processed go on, and their errors reach error
+handlers, unless the event loop shuts down meanwhile: then their errors are lost.
+
+Raises a TypeError, leaving messages in the queue, if the listener is not a [`DataProcessingListener`](#eric_sse.prefabs.DataProcessingListener).
+
+Errors are handled as by [`wait_next()`](entities.md#eric_sse.entities.AbstractChannel.wait_next), in the channel’s process:
 listener errors are logged and passed to error handlers, and the message is yielded anyway. Queue errors and a
-[`StoppedListenerException`](exceptions.md#eric_sse.exception.StoppedListenerException) are re-raised after the messages already popped are
-yielded, so they are not lost.
+[`StoppedListenerException`](exceptions.md#eric_sse.exception.StoppedListenerException), also when the listener is stopped meanwhile, are re-raised
+after the messages already popped are yielded, so they are not lost.
+
+It belongs to the connection registered when it starts. If that one is removed or replaced meanwhile, see
+[`register_connection()`](entities.md#eric_sse.entities.AbstractChannel.register_connection), it takes no more messages, and raises an
+[`InvalidConnectionException`](exceptions.md#eric_sse.exception.InvalidConnectionException) in the same way.
 
 * **Parameters:**
   **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
@@ -223,7 +273,7 @@ Receiving a message with one of these types will fire corresponding action.
 
 <a id="eric_sse.prefabs.SimpleDistributedApplicationListener.dispatch_to"></a>
 
-#### dispatch_to(receiver_id, msg)
+#### *async* dispatch_to(receiver_id, msg)
 
 Dispatches **msg** to connection **receiver_id**, signed with this listener’s connection id.
 
@@ -233,11 +283,18 @@ Dispatches **msg** to connection **receiver_id**, signed with this listener’s 
 
 <a id="eric_sse.prefabs.SimpleDistributedApplicationListener.on_message"></a>
 
-#### on_message(msg)
+#### *async* on_message(msg)
 
-Executes action corresponding to message’s type. Messages without an action are ignored.
+Executes action corresponding to message’s type, and dispatches its responses to the sender. Messages without
+an action are ignored.
 
-Errors raised by the action are not handled here: the channel passes them to its listener error handlers.
+All the responses go to the same connection: if the sender’s one is removed or replaced meanwhile, see
+[`register_connection()`](entities.md#eric_sse.entities.AbstractChannel.register_connection), the remaining ones are not sent, and an
+[`InvalidConnectionException`](exceptions.md#eric_sse.exception.InvalidConnectionException) is raised.
+
+Actions are plain functions that run on the event loop, so they must not wait for anything slow.
+
+Errors are not handled here: the channel passes them to its listener error handlers.
 
 * **Parameters:**
   **msg** ([*SignedMessage*](entities.md#eric_sse.message.SignedMessage))

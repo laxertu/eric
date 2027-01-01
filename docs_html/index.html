@@ -211,13 +211,16 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -382,9 +385,16 @@
 </ul>
 <p><em>Versioning</em></p>
 <p>Starting from 3.0.0, the project follows <a class="reference external" href="https://semver.org/">semantic versioning</a>.</p>
+<p><em>Using an older version?</em></p>
+<p>These pages describe version 4.</p>
+<ul class="simple">
+<li><p><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Documentation of previous versions</a></p></li>
+<li><p><a class="reference internal" href="upgrading_4.html"><span class="doc">Upgrading to 4.0</span></a></p></li>
+</ul>
 <p><em>Features</em></p>
 <ul class="simple">
 <li><p>Send to one connection or broadcast to all of them</p></li>
+<li><p>Async only: what may wait for a remote backend is awaited, the rest never waits</p></li>
 <li><p>SSE format was adopted by design, making the library suitable for such kind of model</p></li>
 <li><p>Parallel message processing in an executor</p></li>
 <li><p>Optional persistence layer, with pluggable storage engines and a builder that wires it</p></li>
@@ -404,7 +414,7 @@
 <li><p>Home <a class="github reference external" href="https://github.com/laxertu/eric">laxertu/eric</a></p></li>
 <li><p>Tutorials: <a class="reference internal" href="tutorials.html"><span class="doc">Tutorials</span></a></p></li>
 <li><p>Examples <a class="github reference external" href="https://github.com/laxertu/eric/tree/master/examples">laxertu/eric</a></p></li>
-<li><p>How eric-api manages its channels: <a class="github reference external" href="https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py">laxertu/eric-api</a></p></li>
+<li><p>How eric-api, that still uses eric-sse 3, manages its channels: <a class="github reference external" href="https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py">laxertu/eric-api</a></p></li>
 </ul>
 <p><em>Trivia</em></p>
 <ul class="simple">

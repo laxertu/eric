@@ -47,7 +47,7 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Profiling" href="profiling.html" />
+    <link rel="next" title="Cancellation" href="cancellation.html" />
     <link rel="prev" title="Error handlers" href="handlers.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
@@ -214,13 +214,16 @@
 <li class="toctree-l2"><a class="reference internal" href="persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="handlers.html">Error handlers</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="../devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/laxertu/eric/tree/master/docs_archive">Previous versions</a></li>
 </ul>
 
     </div>
@@ -402,9 +405,8 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue"><code class="docutils literal notranslate"><span class="pre">ReliableQueue</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.push_async"><code class="docutils literal notranslate"><span class="pre">push_async()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.push_to_many"><code class="docutils literal notranslate"><span class="pre">push_to_many()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.ack"><code class="docutils literal notranslate"><span class="pre">ack()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.nack"><code class="docutils literal notranslate"><span class="pre">nack()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.requeue_expired"><code class="docutils literal notranslate"><span class="pre">requeue_expired()</span></code></a></li>
@@ -432,7 +434,7 @@
 <p>A message that could not be delivered or processed, plus where it was going and why it failed.</p>
 <p>It wraps the original message: <a class="reference internal" href="#eric_sse.queue_patterns.DeadLetter.id" title="eric_sse.queue_patterns.DeadLetter.id"><code class="xref py py-attr docutils literal notranslate"><span class="pre">id</span></code></a>, <a class="reference internal" href="#eric_sse.queue_patterns.DeadLetter.type" title="eric_sse.queue_patterns.DeadLetter.type"><code class="xref py py-attr docutils literal notranslate"><span class="pre">type</span></code></a> and <a class="reference internal" href="#eric_sse.queue_patterns.DeadLetter.payload" title="eric_sse.queue_patterns.DeadLetter.payload"><code class="xref py py-attr docutils literal notranslate"><span class="pre">payload</span></code></a> are the original ones,
 and <a class="reference internal" href="#eric_sse.queue_patterns.DeadLetter.message" title="eric_sse.queue_patterns.DeadLetter.message"><code class="xref py py-attr docutils literal notranslate"><span class="pre">message</span></code></a> keeps its class, e.g. a <a class="reference internal" href="entities.html#eric_sse.message.SignedMessage" title="eric_sse.message.SignedMessage"><code class="xref py py-class docutils literal notranslate"><span class="pre">SignedMessage</span></code></a> with its sender.</p>
-<p>To redeliver it: <code class="docutils literal notranslate"><span class="pre">channel.dispatch(dead_letter.connection_id,</span> <span class="pre">dead_letter.message)</span></code>.</p>
+<p>To redeliver it: <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">channel.dispatch(dead_letter.connection_id,</span> <span class="pre">dead_letter.message)</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -517,6 +519,8 @@ wrapped in a <a class="reference internal" href="#eric_sse.queue_patterns.DeadLe
 <a class="reference internal" href="persistence.html#eric_sse.builder.ChannelRepositoryBuilder.listener_error_handler" title="eric_sse.builder.ChannelRepositoryBuilder.listener_error_handler"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listener_error_handler()</span></code></a>.</p>
 <p>If pushing to the dead letter queue fails too, the error is logged and the message is lost:
 the handler never raises, so the original error is the one the channel re-raises or logs.</p>
+<p>A cancellation, e.g. because the client of a stream left, waits for the push to end. If the application shuts down
+during the push, it starts again: the same dead letter may be in the queue twice.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>queue</strong> (<a class="reference internal" href="entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><em>Queue</em></a>) – The dead letter queue. Defaults to an <a class="reference internal" href="entities.html#eric_sse.queues.InMemoryQueue" title="eric_sse.queues.InMemoryQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryQueue</span></code></a>.</p>
@@ -540,7 +544,7 @@ the handler never raises, so the original error is the one the channel re-raises
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.DeadLetterHandler.handle_push_error">
-<span class="sig-name descname"><span class="pre">handle_push_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.DeadLetterHandler.handle_push_error" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_push_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.DeadLetterHandler.handle_push_error" title="Link to this definition">#</a></dt>
 <dd><p>Called when pushing <strong>msg</strong> to the queue of connection <strong>connection_id</strong> fails. The exception is re-raised afterwards.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -558,9 +562,10 @@ the handler never raises, so the original error is the one the channel re-raises
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.DeadLetterHandler.handle_on_message_error">
-<span class="sig-name descname"><span class="pre">handle_on_message_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.DeadLetterHandler.handle_on_message_error" title="Link to this definition">#</a></dt>
-<dd><p>Called when <a class="reference internal" href="entities.html#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a> of connection <strong>connection_id</strong> fails.
-The exception is not re-raised: <strong>msg</strong> is delivered anyway.</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">handle_on_message_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.DeadLetterHandler.handle_on_message_error" title="Link to this definition">#</a></dt>
+<dd><p>Called when <a class="reference internal" href="entities.html#eric_sse.listener.MessageQueueListener.on_message" title="eric_sse.listener.MessageQueueListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a> of connection <strong>connection_id</strong> fails,
+or <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a> if it runs in a
+<a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingChannel" title="eric_sse.prefabs.DataProcessingChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingChannel</span></code></a>. The exception is not re-raised: <strong>msg</strong> is delivered anyway.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -577,8 +582,9 @@ The exception is not re-raised: <strong>msg</strong> is delivered anyway.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.DeadLetterHandler._dead_letter">
-<span class="sig-name descname"><span class="pre">_dead_letter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.DeadLetterHandler._dead_letter" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">_dead_letter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exception</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.DeadLetterHandler._dead_letter" title="Link to this definition">#</a></dt>
 <dd><p>Pushes <strong>msg</strong> to the dead letter queue, wrapped in a <a class="reference internal" href="#eric_sse.queue_patterns.DeadLetter" title="eric_sse.queue_patterns.DeadLetter"><code class="xref py py-class docutils literal notranslate"><span class="pre">DeadLetter</span></code></a>. Override to change what is stored.</p>
+<p>It may run twice for the same message, see <a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -662,14 +668,23 @@ The exception is not re-raised: <strong>msg</strong> is delivered anyway.</p>
 <dd><p>Bases: <a class="reference internal" href="entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a>[<a class="reference internal" href="entities.html#eric_sse.message.MessageContract" title="eric_sse.message.MessageContract"><code class="xref py py-class docutils literal notranslate"><span class="pre">MessageContract</span></code></a>, <a class="reference internal" href="#eric_sse.queue_patterns.ReliableMessage" title="eric_sse.queue_patterns.ReliableMessage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableMessage</span></code></a>]</p>
 <p>Reliable Queue pattern: a popped message isn’t removed, it is moved to an in-flight storage until it is acknowledged.</p>
 <ul class="simple">
-<li><p><a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> and <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.wait_pop" title="eric_sse.queue_patterns.ReliableQueue.wait_pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_pop()</span></code></a> return a <a class="reference internal" href="#eric_sse.queue_patterns.ReliableMessage" title="eric_sse.queue_patterns.ReliableMessage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableMessage</span></code></a>;</p></li>
+<li><p><a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns a <a class="reference internal" href="#eric_sse.queue_patterns.ReliableMessage" title="eric_sse.queue_patterns.ReliableMessage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableMessage</span></code></a>;</p></li>
 <li><p><a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.ack" title="eric_sse.queue_patterns.ReliableQueue.ack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ack()</span></code></a> removes it for good, once it has been handled, e.g. when the client confirms it got it;</p></li>
 <li><p><a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.nack" title="eric_sse.queue_patterns.ReliableQueue.nack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">nack()</span></code></a> puts it back in the queue at once;</p></li>
 <li><p>messages not acknowledged within <strong>visibility_timeout</strong> seconds are put back in the queue by <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.requeue_expired" title="eric_sse.queue_patterns.ReliableQueue.requeue_expired"><code class="xref py py-meth docutils literal notranslate"><span class="pre">requeue_expired()</span></code></a>,
-that <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> and <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.wait_pop" title="eric_sse.queue_patterns.ReliableQueue.wait_pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_pop()</span></code></a> call before popping.</p></li>
+that <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> calls before popping, but not every time.</p></li>
 </ul>
+<p>Searching expired messages reads all those in flight, so <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> does it at most once per second, or per
+<strong>visibility_timeout</strong> if it is shorter. An expired message may then be put back up to that much later, plus the time
+that a <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> already waiting takes to end, e.g. the <strong>wait_timeout_seconds</strong> of a stream. The first <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> of
+each queue object always searches, e.g. after a restart. Call <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.requeue_expired" title="eric_sse.queue_patterns.ReliableQueue.requeue_expired"><code class="xref py py-meth docutils literal notranslate"><span class="pre">requeue_expired()</span></code></a> to do it at once.</p>
 <p>Delivery is <em>at least once</em>: a message acknowledged after its visibility timeout may already have been put back,
 and is delivered again. Re-queued messages go to the end of the queue.</p>
+<p>If storing a popped message in flight fails, or <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> is cancelled meanwhile, the message is put back in the
+queue. If the queue refuses it, it is stored in flight as already expired, and the next <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> puts it back. With
+<strong>visibility_timeout</strong> None nothing does it: the message stays visible in <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.in_flight" title="eric_sse.queue_patterns.ReliableQueue.in_flight"><code class="xref py py-meth docutils literal notranslate"><span class="pre">in_flight()</span></code></a>, and <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.nack" title="eric_sse.queue_patterns.ReliableQueue.nack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">nack()</span></code></a> puts it
+back. It is lost only if both the queue and the storage refuse it, which is logged as an error,
+or if the process crashes after the message has left the queue and before it is in flight.</p>
 <p>It wraps another queue, that keeps the messages waiting to be popped, and a <a class="reference internal" href="persistence.html#eric_sse.repository.KvStorage" title="eric_sse.repository.KvStorage"><code class="xref py py-class docutils literal notranslate"><span class="pre">KvStorage</span></code></a>
 for in-flight messages. With durable ones, unacknowledged messages survive a restart.
 It can be pickled if both can, so it can be persisted by a queue repository.</p>
@@ -698,7 +713,7 @@ It can be pickled if both can, so it can be persisted by a queue repository.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.push">
-<span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.push" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.push" title="Link to this definition">#</a></dt>
 <dd><p>Pushes <strong>message</strong>, wrapped in a <a class="reference internal" href="#eric_sse.queue_patterns.ReliableMessage" title="eric_sse.queue_patterns.ReliableMessage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableMessage</span></code></a> with a new id.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -711,30 +726,30 @@ It can be pickled if both can, so it can be persisted by a queue repository.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.push_async">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push_async</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.push_async" title="Link to this definition">#</a></dt>
-<dd><p>Pushes a message without blocking the event loop.</p>
-<p>The default implementation runs <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.push" title="eric_sse.queue_patterns.ReliableQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> in a worker thread. Override it with a native async push when
-possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
-them redefines <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.push" title="eric_sse.queue_patterns.ReliableQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, it must redefine this method too.</p>
-<p>If it is cancelled, the message may have been pushed or not.</p>
+<dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.push_to_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push_to_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pushes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.push_to_many" title="Link to this definition">#</a></dt>
+<dd><p>Wrapped queues of the same class are pushed together, with their own <a class="reference internal" href="entities.html#eric_sse.queues.Queue.push_to_many" title="eric_sse.queues.Queue.push_to_many"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push_to_many()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>message</strong> (<a class="reference internal" href="entities.html#eric_sse.message.MessageContract" title="eric_sse.message.MessageContract"><em>MessageContract</em></a>)</p>
+<dd class="field-odd"><p><strong>pushes</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><em>Sequence</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em>[</em><a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue" title="eric_sse.queue_patterns.ReliableQueue"><em>ReliableQueue</em></a><em>, </em><a class="reference internal" href="entities.html#eric_sse.message.MessageContract" title="eric_sse.message.MessageContract"><em>MessageContract</em></a><em>]</em><em>]</em>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#Exception" title="(in Python v3.15)">Exception</a> | None]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.pop">
-<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="Link to this definition">#</a></dt>
 <dd><p>Next message from the queue.</p>
+<p>If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do, and servers
+that have already got the request: they may still take a message. <a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>
+helps with it, see <code class="docutils literal notranslate"><span class="pre">SqliteQueue</span></code> in <code class="docutils literal notranslate"><span class="pre">examples/tutorial_kv_storage.py</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns immediately.</p>
+<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="#eric_sse.queue_patterns.ReliableMessage" title="eric_sse.queue_patterns.ReliableMessage"><em>ReliableMessage</em></a></p>
@@ -745,28 +760,8 @@ them redefines <a class="reference internal" href="#eric_sse.queue_patterns.Reli
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.wait_pop">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">wait_pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.wait_pop" title="Link to this definition">#</a></dt>
-<dd><p>Waits for the next message without blocking the event loop.</p>
-<p>The default implementation runs <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with <strong>timeout</strong> in a worker thread, so it takes one thread
-per waiting call. Override it with a native async wait when possible.</p>
-<p>Cancelling it doesn’t stop that thread, that keeps waiting until <strong>timeout</strong>. If it gets a message, it puts it
-back with <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.push" title="eric_sse.queue_patterns.ReliableQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, so at the end of the queue. Override this method if <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.push" title="eric_sse.queue_patterns.ReliableQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> doesn’t accept what
-<a class="reference internal" href="#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message.</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#eric_sse.queue_patterns.ReliableMessage" title="eric_sse.queue_patterns.ReliableMessage"><em>ReliableMessage</em></a></p>
-</dd>
-</dl>
-<p>Raises a <a class="reference internal" href="exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a> if no message arrives within <strong>timeout</strong>.</p>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.ack">
-<span class="sig-name descname"><span class="pre">ack</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.ack" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ack</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.ack" title="Link to this definition">#</a></dt>
 <dd><p>Acknowledges a popped message, that is removed for good.</p>
 <p>Returns False if it isn’t in flight: unknown, already acknowledged, or put back in the queue.</p>
 <dl class="field-list simple">
@@ -781,7 +776,7 @@ back with <a class="reference internal" href="#eric_sse.queue_patterns.ReliableQ
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.nack">
-<span class="sig-name descname"><span class="pre">nack</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.nack" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">nack</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.nack" title="Link to this definition">#</a></dt>
 <dd><p>Puts a popped message back in the queue at once.</p>
 <p>Returns False if it isn’t in flight: unknown, already acknowledged, or put back in the queue.
 Errors of the wrapped queue are raised, and the message stays in flight.</p>
@@ -797,7 +792,7 @@ Errors of the wrapped queue are raised, and the message stays in flight.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.requeue_expired">
-<span class="sig-name descname"><span class="pre">requeue_expired</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.requeue_expired" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">requeue_expired</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.requeue_expired" title="Link to this definition">#</a></dt>
 <dd><p>Puts back in the queue messages not acknowledged within the visibility timeout. Returns how many.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -808,7 +803,7 @@ Errors of the wrapped queue are raised, and the message stays in flight.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.queue_patterns.ReliableQueue.in_flight">
-<span class="sig-name descname"><span class="pre">in_flight</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.in_flight" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">in_flight</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.queue_patterns.ReliableQueue.in_flight" title="Link to this definition">#</a></dt>
 <dd><p>Popped messages not yet acknowledged.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -842,11 +837,11 @@ Errors of the wrapped queue are raised, and the message stays in flight.</p>
       </div>
     </a>
     <a class="right-next"
-       href="profiling.html"
+       href="cancellation.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Profiling</p>
+        <p class="prev-next-title">Cancellation</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -898,9 +893,8 @@ Errors of the wrapped queue are raised, and the message stays in flight.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue"><code class="docutils literal notranslate"><span class="pre">ReliableQueue</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.push_async"><code class="docutils literal notranslate"><span class="pre">push_async()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.push_to_many"><code class="docutils literal notranslate"><span class="pre">push_to_many()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.ack"><code class="docutils literal notranslate"><span class="pre">ack()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.nack"><code class="docutils literal notranslate"><span class="pre">nack()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.queue_patterns.ReliableQueue.requeue_expired"><code class="docutils literal notranslate"><span class="pre">requeue_expired()</span></code></a></li>

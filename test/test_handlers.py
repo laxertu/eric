@@ -30,14 +30,14 @@ class DataProcessingChannelErrorHandlingTestCase(ChannelErrorHandlingContract, I
 class PicklingStorage(InMemoryStorage):
     """Stores values pickled, as serialising storages (Redis, SQLite, ...) do."""
 
-    def fetch_by_prefix(self, prefix: str) -> Iterable:
-        return [pickle.loads(value) for value in super().fetch_by_prefix(prefix)]
+    async def fetch_by_prefix(self, prefix: str) -> Iterable:
+        return [pickle.loads(value) for value in await super().fetch_by_prefix(prefix)]
 
-    def upsert(self, key: str, value):
-        super().upsert(key, pickle.dumps(value))
+    async def upsert(self, key: str, value):
+        await super().upsert(key, pickle.dumps(value))
 
-    def fetch_one(self, key: str):
-        return pickle.loads(super().fetch_one(key))
+    async def fetch_one(self, key: str):
+        return pickle.loads(await super().fetch_one(key))
 
 
 class ListQueue(Queue):
@@ -46,10 +46,10 @@ class ListQueue(Queue):
     def __init__(self):
         self.messages = []
 
-    def push(self, message: MessageContract) -> None:
+    async def push(self, message: MessageContract) -> None:
         self.messages.append(message)
 
-    def pop(self, timeout: float = 0) -> MessageContract:
+    async def pop(self, timeout: float = 0) -> MessageContract:
         if not self.messages:
             raise NoMessagesException
         return self.messages.pop(0)

@@ -12,11 +12,11 @@ are called and how long they take::
 """
 import threading
 import time
-from typing import Any, TYPE_CHECKING
+from typing import Any, Callable, Sequence, TYPE_CHECKING
 
 from eric_sse.listener import MessageQueueListener
 from eric_sse.message import M, MIn, MOut
-from eric_sse.queues import Queue
+from eric_sse.queues import Queue, _push_to_queues
 
 if TYPE_CHECKING:
     from eric_sse.entities import AbstractChannel
@@ -62,9 +62,12 @@ class CallStats:
 
 class ProfiledQueue(Queue[MIn, MOut]):
     """
-    Wraps a queue and profiles its :meth:`push`, :meth:`pop` and :meth:`wait_pop`. :meth:`push_async` counts as a push.
+    Wraps a queue and profiles its :meth:`push` and :meth:`pop`.
 
-    Times include waiting: a :meth:`wait_pop` or a :meth:`pop` with a timeout lasts until a message arrives,
+    Each message of a :meth:`push_to_many`, e.g. in a broadcast, counts as a push. Queues are pushed together, so the time
+    of the call is divided equally among its messages.
+
+    Times include waiting: a :meth:`pop` with a timeout lasts until a message arrives,
     or the timeout expires. Empty pops raising a :class:`~eric_sse.exception.NoMessagesException` are counted too.
 
     :param ~eric_sse.queues.Queue queue: The profiled queue.
@@ -74,7 +77,6 @@ class ProfiledQueue(Queue[MIn, MOut]):
         self.__queue = queue
         self.__push_stats = CallStats()
         self.__pop_stats = CallStats()
-        self.__wait_pop_stats = CallStats()
 
     @property
     def queue(self) -> Queue[MIn, MOut]:
@@ -89,46 +91,42 @@ class ProfiledQueue(Queue[MIn, MOut]):
     def pop_stats(self) -> CallStats:
         return self.__pop_stats
 
-    @property
-    def wait_pop_stats(self) -> CallStats:
-        return self.__wait_pop_stats
-
-    def push(self, message: MIn) -> None:
+    async def push(self, message: MIn) -> None:
         start = time.perf_counter()
         try:
-            self.__queue.push(message)
+            await self.__queue.push(message)
         finally:
             self.__push_stats.record(time.perf_counter() - start)
 
-    async def push_async(self, message: MIn) -> None:
+    @classmethod
+    async def push_to_many(
+            cls, pushes: 'Sequence[tuple[ProfiledQueue[MIn, MOut], MIn]]'
+    ) -> list[Exception | None]:
         start = time.perf_counter()
         try:
-            await self.__queue.push_async(message)
+            return await _push_to_queues([(queue.__queue, message) for queue, message in pushes])
         finally:
-            self.__push_stats.record(time.perf_counter() - start)
+            elapsed = time.perf_counter() - start
+            for queue, _ in pushes:
+                queue.__push_stats.record(elapsed / len(pushes))
 
-    def pop(self, timeout: float = 0) -> MOut:
+    async def pop(self, timeout: float = 0) -> MOut:
         start = time.perf_counter()
         try:
-            message = self.__queue.pop(timeout)
+            return await self.__queue.pop(timeout)
         finally:
             self.__pop_stats.record(time.perf_counter() - start)
-        return message
-
-    async def wait_pop(self, timeout: float) -> MOut:
-        start = time.perf_counter()
-        try:
-            message = await self.__queue.wait_pop(timeout)
-        finally:
-            self.__wait_pop_stats.record(time.perf_counter() - start)
-        return message
 
 
 class ProfiledListener(MessageQueueListener[M]):
     """
-    Wraps a listener and profiles its :meth:`on_message`.
+    Wraps a listener and profiles its :meth:`on_message`, and its processing of messages if it is a
+    :class:`~eric_sse.prefabs.DataProcessingListener`.
 
     It delegates every other call to it.
+
+    Processing is recorded where it runs: with a ``ProcessPoolExecutor`` that's another process, so
+    :attr:`process_stats` stays empty in this one.
 
     :param ~eric_sse.listener.MessageQueueListener listener: The profiled listener.
     """
@@ -137,6 +135,7 @@ class ProfiledListener(MessageQueueListener[M]):
         super().__init__()
         self.__listener = listener
         self.__on_message_stats = CallStats()
+        self.__process_stats = CallStats()
 
     @property
     def listener(self) -> MessageQueueListener[M]:
@@ -145,14 +144,32 @@ class ProfiledListener(MessageQueueListener[M]):
 
     @property
     def on_message_stats(self) -> CallStats:
+        """Times include what :meth:`on_message` awaits."""
         return self.__on_message_stats
 
-    def on_message(self, msg: M) -> None:
+    @property
+    def process_stats(self) -> CallStats:
+        """Messages processed by :meth:`~eric_sse.prefabs.DataProcessingChannel.process_queue`."""
+        return self.__process_stats
+
+    async def on_message(self, msg: M) -> None:
         start = time.perf_counter()
         try:
-            self.__listener.on_message(msg)
+            await self.__listener.on_message(msg)
         finally:
             self.__on_message_stats.record(time.perf_counter() - start)
+
+    def processor(self) -> Callable[[M], None]:
+        self.__listener.processor()  # Raises if the wrapped listener can't process
+        return self.process
+
+    def process(self, msg: M) -> None:
+        """Processes a message with the wrapped listener. Public, as executors using processes look it up by name."""
+        start = time.perf_counter()
+        try:
+            self.__listener.processor()(msg)
+        finally:
+            self.__process_stats.record(time.perf_counter() - start)
 
     def on_registered(self, channel: 'AbstractChannel[Any, M]', connection_id: str) -> None:
         self.__listener.on_registered(channel, connection_id)

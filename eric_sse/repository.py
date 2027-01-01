@@ -1,6 +1,9 @@
-from typing import Iterable, Generic, TypeVar, Callable
+import asyncio
+from typing import AsyncIterator, Iterable, Generic, Mapping, TypeVar, Callable
 from abc import ABC, abstractmethod
+from contextlib import asynccontextmanager
 from urllib.parse import quote
+from weakref import WeakValueDictionary
 
 from eric_sse import get_logger
 from eric_sse.connection import Connection, L, Q
@@ -17,46 +20,108 @@ logger = get_logger()
 T = TypeVar('T')
 
 
+class _KeyedLocks:
+    """
+    An asyncio lock per key, kept only while somebody holds it or waits for it, so locks of forgotten keys don't pile up.
+    Each event loop has its own ones, as asyncio doesn't allow sharing them. A loop is referenced only while one of its
+    locks is in use.
+    """
+    def __init__(self):
+        self.__locks: WeakValueDictionary[tuple[asyncio.AbstractEventLoop, str], asyncio.Lock] = WeakValueDictionary()
+
+    def of(self, key: str) -> asyncio.Lock:
+        """Use it at once, as in ``async with locks.of(key)``: another call may return a different lock if this one is dropped."""
+        loop_key = (asyncio.get_running_loop(), key)
+        lock = self.__locks.get(loop_key)
+        if lock is None:
+            lock = self.__locks[loop_key] = asyncio.Lock()
+        return lock
+
+    async def wait_free(self, key: str) -> None:
+        """Waits until nobody holds the lock of **key**, without taking it. Cheap if nobody does."""
+        if not self.__locks:  # The usual case, and every pop of a ReliableQueue goes through here
+            return
+        lock = self.__locks.get((asyncio.get_running_loop(), key))
+        if lock is not None:
+            async with lock:
+                pass
+
+
 class KvStorage(ABC, Generic[T]):
     """
     Represents a Key Value storage engine. Provides functionalities do load, persist and find by key prefix
 
     Values are Python objects: implementations choose how to serialise them. With ``pickle``, whoever can write to the
     storage can run code in the application.
+
+    Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.
+
+    A cancelled call, e.g. because a client left, may have been done or not, but **it must not change anything after it has
+    ended**. Otherwise a late write could undo a newer one, e.g. bring back a deleted channel. Neither an async client nor
+    ``asyncio.to_thread`` is enough by itself: the request may have already been sent, and the server apply it later, and
+    threads go on after a cancellation. Check what the client does when it is cancelled, or wait for the call to end with
+    :func:`~eric_sse.cancellation.finish`::
+
+        async def delete(self, key: str):
+            await finish(lambda: asyncio.get_running_loop().run_in_executor(None, self.client.delete, key))
+
+    See ``SqliteStorage`` in ``examples/tutorial_kv_storage.py``.
     """
 
     @abstractmethod
-    def fetch_by_prefix(self, prefix: str) -> Iterable[T]:
+    async def fetch_by_prefix(self, prefix: str) -> list[T]:
         """
         Search by KV prefix. An empty prefix returns all items.
-
-        Implementations must tolerate deletions of fetched keys while the result is being iterated.
         """
         pass
 
     @abstractmethod
-    def upsert(self, key: str, value: T):
+    async def upsert(self, key: str, value: T):
         """Updates or inserts a value given its corresponding key"""
         pass
 
+    async def upsert_many(self, items: Mapping[str, T]):
+        """
+        Updates or inserts values, given by key. Without items it does nothing.
+
+        It doesn't need to be atomic: if it fails or is cancelled, some values may have been written.
+
+        The default implementation calls :meth:`upsert` for each item. Override it if the backend can write many values in
+        one call: persisting a channel writes all its connections, listeners and queues through it.
+        """
+        for key, value in items.items():
+            await self.upsert(key, value)
+
     @abstractmethod
-    def fetch_one(self, key: str) -> T:
+    async def fetch_one(self, key: str) -> T:
         """Return value correspondant to key"""
         pass
 
-    def fetch_many(self, keys: Iterable[str]) -> dict[str, T]:
+    async def fetch_many(self, keys: Iterable[str]) -> dict[str, T]:
         """
         Values of the given keys, by key. Missing keys are left out.
 
         The default implementation calls :meth:`fetch_one` for each key. Override it if the backend can read many keys in
         one call: loading a channel reads all its listeners and queues through it.
         """
-        return load_each(self.fetch_one, keys)
+        return await load_each(self.fetch_one, keys)
 
     @abstractmethod
-    def delete(self, key: str):
+    async def delete(self, key: str):
         """Idempotent deletion. Do not throw an error on invalid key"""
         pass
+
+    async def delete_many(self, keys: Iterable[str]):
+        """
+        Deletes the given keys, ignoring missing ones. Without keys it does nothing.
+
+        It doesn't need to be atomic: if it fails or is cancelled, some keys may have been deleted.
+
+        The default implementation calls :meth:`delete` for each key. Override it if the backend can delete many keys in
+        one call: deleting a channel deletes all its connections, listeners and queues through it.
+        """
+        for key in keys:
+            await self.delete(key)
 
 
 class InMemoryStorage(KvStorage[T]):
@@ -64,24 +129,34 @@ class InMemoryStorage(KvStorage[T]):
     def __init__(self, items: dict[str, T] | None = None):
         self.items = items or {}
 
-    def fetch_by_prefix(self, prefix: str) -> Iterable[T]:
-        for k, obj in list(self.items.items()):
-            if k.startswith(prefix):
-                yield obj
+    async def fetch_by_prefix(self, prefix: str) -> list[T]:
+        return [obj for key, obj in self.items.items() if key.startswith(prefix)]
 
-    def upsert(self, key: str, value: T):
+    async def upsert(self, key: str, value: T):
         self.items[key] = value
 
-    def fetch_one(self, key: str) -> T:
+    async def upsert_many(self, items: Mapping[str, T]):
+        if type(self).upsert is not InMemoryStorage.upsert:
+            return await super().upsert_many(items)  # A subclass changes how values are written
+        self.items.update(items)
+
+    async def fetch_one(self, key: str) -> T:
         try:
             return self.items[key]
         except KeyError:
             raise ItemNotFound(key=key) from None
 
-    def delete(self, key: str):
+    async def delete(self, key: str):
         if key not in self.items:
             return
         del self.items[key]
+
+    async def delete_many(self, keys: Iterable[str]):
+        if type(self).delete is not InMemoryStorage.delete:
+            return await super().delete_many(keys)  # A subclass changes how values are deleted
+        for key in keys:
+            self.items.pop(key, None)
+
 
 class PrefixedStorage(KvStorage[T]):
     """
@@ -94,23 +169,33 @@ class PrefixedStorage(KvStorage[T]):
         self.__storage = storage
         self.__prefix = prefix
 
-    def fetch_by_prefix(self, prefix: str) -> Iterable[T]:
-        return self.__storage.fetch_by_prefix(f'{self.__prefix}{prefix}')
+    async def fetch_by_prefix(self, prefix: str) -> list[T]:
+        return await self.__storage.fetch_by_prefix(f'{self.__prefix}{prefix}')
 
-    def upsert(self, key: str, value: T):
-        self.__storage.upsert(f'{self.__prefix}{key}', value)
+    async def upsert(self, key: str, value: T):
+        await self.__storage.upsert(f'{self.__prefix}{key}', value)
 
-    def fetch_one(self, key: str) -> T:
-        return self.__storage.fetch_one(f'{self.__prefix}{key}')
+    async def upsert_many(self, items: Mapping[str, T]):
+        if type(self).upsert is not PrefixedStorage.upsert:
+            return await super().upsert_many(items)  # A subclass changes how values are written
+        await self.__storage.upsert_many({f'{self.__prefix}{key}': value for key, value in items.items()})
 
-    def fetch_many(self, keys: Iterable[str]) -> dict[str, T]:
+    async def fetch_one(self, key: str) -> T:
+        return await self.__storage.fetch_one(f'{self.__prefix}{key}')
+
+    async def fetch_many(self, keys: Iterable[str]) -> dict[str, T]:
         if type(self).fetch_one is not PrefixedStorage.fetch_one:
-            return super().fetch_many(keys)  # A subclass changes how values are read
-        found = self.__storage.fetch_many([f'{self.__prefix}{key}' for key in keys])
+            return await super().fetch_many(keys)  # A subclass changes how values are read
+        found = await self.__storage.fetch_many([f'{self.__prefix}{key}' for key in keys])
         return {key.removeprefix(self.__prefix): value for key, value in found.items()}
 
-    def delete(self, key: str):
-        self.__storage.delete(f'{self.__prefix}{key}')
+    async def delete(self, key: str):
+        await self.__storage.delete(f'{self.__prefix}{key}')
+
+    async def delete_many(self, keys: Iterable[str]):
+        if type(self).delete is not PrefixedStorage.delete:
+            return await super().delete_many(keys)  # A subclass changes how values are deleted
+        await self.__storage.delete_many([f'{self.__prefix}{key}' for key in keys])
 
 
 class KvListenerRepository(ListenerRepositoryInterface[L]):
@@ -130,19 +215,29 @@ class KvListenerRepository(ListenerRepositoryInterface[L]):
     def create(self) -> L:
         return self.__listener_factory()
 
-    def load(self, connection_id: str) -> L:
-        return self.__storage.fetch_one(connection_id)
+    async def load(self, connection_id: str) -> L:
+        return await self.__storage.fetch_one(connection_id)
 
-    def load_many(self, connection_ids: Iterable[str]) -> dict[str, L]:
+    async def load_many(self, connection_ids: Iterable[str]) -> dict[str, L]:
         if type(self).load is not KvListenerRepository.load:
-            return super().load_many(connection_ids)  # A subclass changes how they are loaded
-        return self.__storage.fetch_many(connection_ids)
+            return await super().load_many(connection_ids)  # A subclass changes how they are loaded
+        return await self.__storage.fetch_many(connection_ids)
 
-    def persist(self, connection_id: str, listener: L):
-        self.__storage.upsert(connection_id, listener)
+    async def persist(self, connection_id: str, listener: L):
+        await self.__storage.upsert(connection_id, listener)
 
-    def delete(self, connection_id: str):
-        self.__storage.delete(connection_id)
+    async def persist_many(self, listeners: Mapping[str, L]):
+        if type(self).persist is not KvListenerRepository.persist:
+            return await super().persist_many(listeners)  # A subclass changes how they are persisted
+        await self.__storage.upsert_many(listeners)
+
+    async def delete(self, connection_id: str):
+        await self.__storage.delete(connection_id)
+
+    async def delete_many(self, connection_ids: Iterable[str]):
+        if type(self).delete is not KvListenerRepository.delete:
+            return await super().delete_many(connection_ids)  # A subclass changes how they are deleted
+        await self.__storage.delete_many(connection_ids)
 
 
 class KvQueueRepository(QueueRepositoryInterface[Q]):
@@ -167,19 +262,29 @@ class KvQueueRepository(QueueRepositoryInterface[Q]):
     def create(self) -> Q:
         return self.__queue_factory()
 
-    def load(self, connection_id: str) -> Q:
-        return self.__storage.fetch_one(connection_id)
+    async def load(self, connection_id: str) -> Q:
+        return await self.__storage.fetch_one(connection_id)
 
-    def load_many(self, connection_ids: Iterable[str]) -> dict[str, Q]:
+    async def load_many(self, connection_ids: Iterable[str]) -> dict[str, Q]:
         if type(self).load is not KvQueueRepository.load:
-            return super().load_many(connection_ids)  # A subclass changes how they are loaded
-        return self.__storage.fetch_many(connection_ids)
+            return await super().load_many(connection_ids)  # A subclass changes how they are loaded
+        return await self.__storage.fetch_many(connection_ids)
 
-    def persist(self, connection_id: str, queue: Q):
-        self.__storage.upsert(connection_id, queue)
+    async def persist(self, connection_id: str, queue: Q):
+        await self.__storage.upsert(connection_id, queue)
 
-    def delete(self, connection_id: str):
-        self.__storage.delete(connection_id)
+    async def persist_many(self, queues: Mapping[str, Q]):
+        if type(self).persist is not KvQueueRepository.persist:
+            return await super().persist_many(queues)  # A subclass changes how they are persisted
+        await self.__storage.upsert_many(queues)
+
+    async def delete(self, connection_id: str):
+        await self.__storage.delete(connection_id)
+
+    async def delete_many(self, connection_ids: Iterable[str]):
+        if type(self).delete is not KvQueueRepository.delete:
+            return await super().delete_many(connection_ids)  # A subclass changes how they are deleted
+        await self.__storage.delete_many(connection_ids)
 
 
 class ChannelRepository(ChannelRepositoryInterface[C]):
@@ -189,6 +294,16 @@ class ChannelRepository(ChannelRepositoryInterface[C]):
 
     Channels it builds get :attr:`connections_repository` as **connections_factory**,
     so that new connections are created by the persistence layer.
+
+    Operations on the same channel run one at a time, in the order they are called, e.g. a channel deleted while it is
+    being persisted leaves nothing in the storage. Those on different channels don't wait for each other. This doesn't
+    cover other processes, other repository objects, even on the same storage, and direct use of
+    :attr:`connections_repository`.
+
+    If an operation fails or is cancelled, part of it may have been done: repeat it, or delete the channel. Meanwhile the
+    channel is loaded without the connections that are not completely stored. There is an exception: if a connection that
+    replaced another one with the same id was being persisted, it may be loaded with its new listener and the old queue, so
+    repeat :meth:`persist` with the channel in memory before loading it.
 
     :param storage: Storage for channels configuration.
     :param connections_repository:
@@ -209,6 +324,8 @@ class ChannelRepository(ChannelRepositoryInterface[C]):
         self.__channel_class = channel_class
         self.__queuing_error_handlers = list(queuing_error_handlers)
         self.__listener_error_handlers = list(listener_error_handlers)
+        self.__locks = _KeyedLocks()  # By channel id
+        self.__writes = 0  # Channels persisted or deleted, see load_all
 
     @property
     def connections_repository(self) -> ConnectionRepositoryInterface:
@@ -231,46 +348,68 @@ class ChannelRepository(ChannelRepositoryInterface[C]):
             channel.add_listener_error_handler(listener_error_handler)
         return channel
 
-    def _setup_channel(self, channel: C) -> C:
+    async def _setup_channel(self, channel: C) -> C:
         stored: AbstractChannel = channel  # see persist
-        for connection in self.__connections_repository.load_all(channel_id=stored.id):
+        for connection in await self.__connections_repository.load_all(channel_id=stored.id):
             stored.register_connection(connection)
         return channel
 
-    def load_all(self) -> Iterable[C]:
-        for channel_data in self.__storage.fetch_by_prefix(''):
-            yield self._setup_channel(self.create(channel_data))
+    async def load_all(self) -> list[C]:
+        """Loads all channels, one at a time. Those deleted meanwhile are left out."""
+        writes = self.__writes
+        channels = []
+        for channel_data in await self.__storage.fetch_by_prefix(''):
+            channel = self.create(channel_data)
+            async with self.__locks.of(channel.id):
+                if self.__writes != writes:  # What has been read may be old
+                    try:
+                        channel = self.create(await self.__storage.fetch_one(channel.id))
+                    except ItemNotFound:
+                        continue
+                channels.append(await self._setup_channel(channel))
+        return channels
 
-    def load_ids(self) -> Iterable[str]:
+    async def load_ids(self) -> list[str]:
         """Ids of all channels, without loading their connections."""
-        for channel_data in self.__storage.fetch_by_prefix(''):
-            yield self.create(channel_data).id
+        return [self.create(channel_data).id for channel_data in await self.__storage.fetch_by_prefix('')]
 
-    def load_one(self, channel_id: str) -> C:
-        return self._setup_channel(self.create(self.__storage.fetch_one(channel_id)))
+    async def load_one(self, channel_id: str) -> C:
+        async with self.__locks.of(channel_id):
+            return await self._setup_channel(self.create(await self.__storage.fetch_one(channel_id)))
 
-    def persist(self, channel: C):
-        """Persists channel configuration and its connections. Raises a TypeError if channel is not exactly of **channel_class**."""
+    @asynccontextmanager
+    async def __writing(self, channel_id: str) -> AsyncIterator[None]:
+        async with self.__locks.of(channel_id):
+            try:
+                yield
+            finally:
+                self.__writes += 1
+
+    async def persist(self, channel: C):
+        """
+        Persists channel configuration and its connections, as they are when its turn comes: connections added or removed
+        meanwhile need another call. Raises a TypeError if channel is not exactly of **channel_class**.
+        """
         stored: AbstractChannel = channel  # PyCharm infers properties of TypeVar-typed values as property objects
         if type(stored) is not self.__channel_class:
             raise TypeError(f'{type(stored).__name__} channels cannot be persisted by a {self.__channel_class.__name__} repository')
-        self.__storage.upsert(stored.id, stored.to_dict())
+        async with self.__writing(stored.id):
+            connections = list(stored.get_connections())
+            await self.__storage.upsert(stored.id, stored.to_dict())
 
-        persisted_connections_ids = set(self.__connections_repository.load_ids(channel_id=stored.id))
-        current_connections_ids = set()
+            persisted_connections_ids = await self.__connections_repository.load_ids(channel_id=stored.id)
+            await self.__connections_repository.persist_many(channel_id=stored.id, connections=connections)
 
-        for connection in stored.get_connections():
-            current_connections_ids.add(connection.id)
-            self.__connections_repository.persist(channel_id=stored.id, connection=connection)
+            removed_ids = set(persisted_connections_ids) - {connection.id for connection in connections}
+            await self.__connections_repository.delete_many(channel_id=stored.id, connection_ids=removed_ids)
 
-        for connection_id_to_remove in persisted_connections_ids - current_connections_ids:
-            self.__connections_repository.delete(channel_id=stored.id, connection_id=connection_id_to_remove)
-
-    def delete(self, channel_id: str):
+    async def delete(self, channel_id: str):
         """Deletes channel configuration and its connections. Idempotent."""
-        for connection_id in self.__connections_repository.load_ids(channel_id=channel_id):
-            self.__connections_repository.delete(channel_id=channel_id, connection_id=connection_id)
-        self.__storage.delete(channel_id)
+        async with self.__writing(channel_id):
+            connection_ids = await self.__connections_repository.load_ids(channel_id=channel_id)
+            await self.__connections_repository.delete_many(channel_id=channel_id, connection_ids=connection_ids)
+            await self.__storage.delete(channel_id)
+
 
 class ConnectionRepository(ConnectionRepositoryInterface):
     """
@@ -308,37 +447,64 @@ class ConnectionRepository(ConnectionRepositoryInterface):
         """Key prefix of a channel's connections. The id is encoded so that it can't contain the separator: otherwise channel ``a`` would match the connections of channel ``a:b``."""
         return f"{quote(channel_id, safe='')}:"
 
-    def _load_connection(self, connection_id: str) -> Connection:
-        listener = self.__listeners_repository.load(connection_id=connection_id)
-        queue = self.__queues_repository.load(connection_id=connection_id)
+    async def _load_connection(self, connection_id: str) -> Connection:
+        listener = await self.__listeners_repository.load(connection_id=connection_id)
+        queue = await self.__queues_repository.load(connection_id=connection_id)
 
         return Connection(listener=listener, queue=queue, connection_id=connection_id)
 
-    def load_ids(self, channel_id: str) -> Iterable[str]:
-        for connection_data in self.__storage.fetch_by_prefix(self._channel_prefix(channel_id)):
-            yield connection_data['id']
+    async def load_ids(self, channel_id: str) -> list[str]:
+        return [data['id'] for data in await self.__storage.fetch_by_prefix(self._channel_prefix(channel_id))]
 
-    def load_all(self, channel_id: str) -> Iterable[Connection]:
-        connection_ids = list(self.load_ids(channel_id))
-        listeners = self.__listeners_repository.load_many(connection_ids)
-        queues = self.__queues_repository.load_many(connection_ids)
+    async def load_all(self, channel_id: str) -> list[Connection]:
+        connection_ids = await self.load_ids(channel_id)
+        listeners = await self.__listeners_repository.load_many(connection_ids)
+        queues = await self.__queues_repository.load_many(connection_ids)
+        connections = []
         for connection_id in connection_ids:
             if connection_id in listeners and connection_id in queues:
-                yield Connection(listeners[connection_id], queues[connection_id], connection_id)
+                connections.append(Connection(listeners[connection_id], queues[connection_id], connection_id))
             else:
-                # Deleted by another process since its id was read, or its data is damaged
+                # Persisting it was interrupted, another process is changing it, or its data is damaged
                 logger.warning(f'Connection {connection_id} skipped: its listener or queue is not stored')
+        return connections
 
-    def load_one(self, channel_id: str, connection_id: str) -> Connection:
-        return self._load_connection(self.__storage.fetch_one(f'{self._channel_prefix(channel_id)}{connection_id}')['id'])
+    async def load_one(self, channel_id: str, connection_id: str) -> Connection:
+        data = await self.__storage.fetch_one(f'{self._channel_prefix(channel_id)}{connection_id}')
+        return await self._load_connection(data['id'])
 
-    def persist(self, channel_id: str, connection: Connection):
-        self.__listeners_repository.persist(connection_id=connection.id, listener=connection.listener)
-        self.__queues_repository.persist(connection_id=connection.id, queue=connection.queue)
-        self.__storage.upsert(f'{self._channel_prefix(channel_id)}{connection.id}', {'id': connection.id})
+    async def persist(self, channel_id: str, connection: Connection):
+        # Its id first, and deleted last: if this is interrupted, deleting the channel still finds the listener and queue
+        await self.__storage.upsert(f'{self._channel_prefix(channel_id)}{connection.id}', {'id': connection.id})
+        await self.__listeners_repository.persist(connection_id=connection.id, listener=connection.listener)
+        await self.__queues_repository.persist(connection_id=connection.id, queue=connection.queue)
 
-    def delete(self, channel_id: str, connection_id: str):
-        self.__listeners_repository.delete(connection_id=connection_id)
-        self.__queues_repository.delete(connection_id=connection_id)
-        self.__storage.delete(key=f'{self._channel_prefix(channel_id)}{connection_id}')
+    async def persist_many(self, channel_id: str, connections: Iterable[Connection]):
+        if type(self).persist is not ConnectionRepository.persist:
+            return await super().persist_many(channel_id, connections)  # A subclass changes how they are persisted
+        connections = list(connections)
+        if not connections:
+            return
+        prefix = self._channel_prefix(channel_id)
+        # All the ids first, for the same reason as in persist
+        await self.__storage.upsert_many({f'{prefix}{connection.id}': {'id': connection.id} for connection in connections})
+        await self.__listeners_repository.persist_many({connection.id: connection.listener for connection in connections})
+        await self.__queues_repository.persist_many({connection.id: connection.queue for connection in connections})
+
+    async def delete(self, channel_id: str, connection_id: str):
+        await self.__listeners_repository.delete(connection_id=connection_id)
+        await self.__queues_repository.delete(connection_id=connection_id)
+        await self.__storage.delete(key=f'{self._channel_prefix(channel_id)}{connection_id}')
+
+    async def delete_many(self, channel_id: str, connection_ids: Iterable[str]):
+        if type(self).delete is not ConnectionRepository.delete:
+            return await super().delete_many(channel_id, connection_ids)  # A subclass changes how they are deleted
+        connection_ids = list(connection_ids)
+        if not connection_ids:
+            return
+        prefix = self._channel_prefix(channel_id)
+        # All the ids last, for the same reason as in persist
+        await self.__listeners_repository.delete_many(connection_ids)
+        await self.__queues_repository.delete_many(connection_ids)
+        await self.__storage.delete_many([f'{prefix}{connection_id}' for connection_id in connection_ids])
 

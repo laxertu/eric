@@ -1,4 +1,4 @@
-from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest import IsolatedAsyncioTestCase
 
 from eric_sse.builder import ChannelRepositoryBuilder
 from eric_sse.listener import MessageQueueListener
@@ -23,10 +23,10 @@ class DataProcessingChannelTestCase(ChannelContract, IsolatedAsyncioTestCase):
         return {'max_workers': 2}
 
 
-class ChannelWithoutRepositoryTestCase(TestCase):
+class ChannelWithoutRepositoryTestCase(IsolatedAsyncioTestCase):
     """No Builder here on purpose: the use case is a channel that works in memory on its own."""
 
-    def test_connections_work_in_memory(self):
+    async def test_connections_work_in_memory(self):
         channel = SSEChannel()
         added = channel.add_connection()
         listener = MessageQueueListener()
@@ -34,8 +34,8 @@ class ChannelWithoutRepositoryTestCase(TestCase):
         added.listener.start()
         listener.start()
 
-        channel.broadcast(Message(msg_type='test'))
+        await channel.broadcast(Message(msg_type='test'))
 
         self.assertIs(listener, registered.listener)
-        self.assertEqual('test', channel.deliver_next(added.id).type)
-        self.assertEqual('test', channel.deliver_next(registered.id).type)
+        self.assertEqual('test', (await channel.wait_next(added.id, 0)).type)
+        self.assertEqual('test', (await channel.wait_next(registered.id, 0)).type)
