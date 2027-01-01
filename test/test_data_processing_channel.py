@@ -173,7 +173,8 @@ class DataProcessingChannelTestCase(IsolatedAsyncioTestCase):
 
         await self.process(channel, connection.id)
 
-        self.assertNotEqual(str(os.getpid()), self.listener_handler.events[0][3])
+        (_, _, _, process_id), = self.listener_handler.events
+        self.assertNotEqual(os.getpid(), int(process_id))
 
     async def test_popping_from_a_slow_queue_does_not_block_the_event_loop(self):
         channel = self.builder.queues(SlowToPopQueue).build().create({'max_workers': 2})

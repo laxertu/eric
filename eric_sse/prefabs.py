@@ -144,6 +144,8 @@ class DataProcessingChannel(AbstractChannel[MIn, MOut]):
         Processes the messages in the queue of a given connection: runs its listener's
         :meth:`~DataProcessingListener.process` concurrently in the executor, and yields each message, adapted, as soon as it's processed. See **adapt** method.
 
+        A result can also wait for the message being taken from the queue at that moment, i.e. for a call to its backend.
+
         It ends when it finds the queue empty. At most **max_workers** messages are taken from the queue at a time, so the
         others are still there if the caller stops earlier. Those being processed go on, and their errors reach error
         handlers.

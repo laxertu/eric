@@ -18,10 +18,11 @@ import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Any, Awaitable, Callable
 
 from eric_sse import generate_uuid
 from eric_sse.builder import ChannelRepositoryBuilder
+from eric_sse.cancellation import finish
 from eric_sse.exception import ItemNotFound, NoMessagesException
 from eric_sse.message import Message, MessageContract
 from eric_sse.prefabs import SSEChannel
@@ -32,6 +33,14 @@ from eric_sse.repository import KvStorage
 def connect(db_path: str) -> sqlite3.Connection:
     # One connection per operation: simple, and safe as operations run in worker threads
     return sqlite3.connect(db_path, isolation_level=None)
+
+
+async def in_thread(function: Callable, *args, undo: Callable[[Any], Awaitable[None]] | None = None) -> Any:
+    """
+    Runs a function that blocks without blocking the event loop. Cancelling a task, e.g. because a client left, doesn't
+    stop its threads: finish() waits for them, so that nothing changes in the database after the task has ended.
+    """
+    return await finish(lambda: asyncio.get_running_loop().run_in_executor(None, function, *args), undo=undo)
 
 
 class SqliteStorage(KvStorage):
@@ -54,7 +63,7 @@ class SqliteStorage(KvStorage):
             with closing(connect(self.__db_path)) as db:
                 return db.execute(sql, params).fetchall()
 
-        return await asyncio.to_thread(run)
+        return await in_thread(run)
 
     async def fetch_by_prefix(self, prefix: str) -> list[Any]:
         rows = await self.__query('SELECT value FROM kv WHERE substr(key, 1, ?) = ?', (len(prefix), prefix))
@@ -88,31 +97,28 @@ class SqliteQueue(Queue):
             )
 
     async def push(self, message: MessageContract) -> None:
-        await asyncio.to_thread(self._insert, None, pickle.dumps(message))
+        await in_thread(self._insert, None, pickle.dumps(message))
 
     async def pop(self, timeout: float = 0) -> MessageContract:
         deadline = time.monotonic() + timeout
         while True:
-            # Cancelling a pop, e.g. because a client left, doesn't stop its thread, that may take a message nobody will
-            # receive: so wait for the thread, and put the message back in its place
-            taking = asyncio.get_running_loop().run_in_executor(None, self._take)
-            try:
-                row = await asyncio.shield(taking)
-            except asyncio.CancelledError:
-                row = await taking
-                if row is not None:
-                    await asyncio.to_thread(self._insert, *row)
-                raise
+            # If the pop is cancelled nobody will receive the message, so it goes back to its place
+            row = await in_thread(self._take, undo=self._put_back)
             if row is not None:
                 return pickle.loads(row[1])
             if time.monotonic() >= deadline:
                 raise NoMessagesException
             await asyncio.sleep(0.05)
 
+    async def _put_back(self, row: tuple[int, bytes] | None) -> None:
+        if row is not None:
+            await in_thread(self._insert, *row)
+
     def _insert(self, message_id: int | None, message: bytes) -> None:
         with closing(connect(self.db_path)) as db:
+            # OR IGNORE: finish() may put back a message twice
             db.execute(
-                'INSERT INTO messages (id, queue_id, message) VALUES (?, ?, ?)', (message_id, self.queue_id, message)
+                'INSERT OR IGNORE INTO messages (id, queue_id, message) VALUES (?, ?, ?)', (message_id, self.queue_id, message)
             )
 
     def _take(self) -> tuple[int, bytes] | None:

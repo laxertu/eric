@@ -330,6 +330,43 @@ class SlowToPutBackQueue(InMemoryQueue):
         await super().push(message)
 
 
+class PausedScanStorage(InMemoryStorage):
+    """While **paused** is set, a search gives its result only after **go_on**, as a slow answer of a remote backend."""
+    def __init__(self):
+        super().__init__()
+        self.paused = False
+        self.scanned = asyncio.Event()
+        self.go_on = asyncio.Event()
+
+    async def fetch_by_prefix(self, prefix: str) -> list[Any]:
+        found = await super().fetch_by_prefix(prefix)
+        if self.paused:
+            self.paused = False
+            self.scanned.set()
+            await self.go_on.wait()
+        return found
+
+
+class ExpiredMessagesTestCase(IsolatedAsyncioTestCase):
+
+    async def test_a_message_delivered_again_during_the_search_of_expired_ones_is_left_to_its_new_consumer(self):
+        storage = PausedScanStorage()
+        queue = ReliableQueue(in_flight=storage, visibility_timeout=0.05)
+        await queue.push(Message(msg_type='test'))
+        await queue.pop()
+        await asyncio.sleep(0.06)
+        storage.paused = True
+        requeuing = asyncio.create_task(queue.requeue_expired())
+        await storage.scanned.wait()
+
+        redelivered = await queue.pop()  # Finds it expired too
+        storage.go_on.set()
+
+        self.assertEqual(0, await requeuing)
+        self.assertEqual(2, redelivered.deliveries)
+        self.assertTrue(await queue.ack(redelivered.id))
+
+
 class PoppingFailuresTestCase(IsolatedAsyncioTestCase):
     """A message that has left the queue is never lost before it is in flight."""
 
@@ -377,6 +414,21 @@ class PoppingFailuresTestCase(IsolatedAsyncioTestCase):
             # asyncio.run() cancels what is still running
 
         asyncio.run(shut_down_while_popping())
+
+        self.assertEqual('test', asyncio.run(ReliableQueue(inner).pop()).type)
+
+    def test_a_message_being_put_back_when_the_application_shuts_down_is_delivered_later(self):
+        inner = SlowToPutBackQueue()
+
+        async def shut_down_after_a_client_left():
+            storage = SlowStorage()
+            queue = ReliableQueue(inner, in_flight=storage)
+            await queue.push(Message(msg_type='test'))
+            popping = await self.pop_until_storing(storage, queue)
+            popping.cancel()
+            await asyncio.sleep(0.01)  # It is being put back
+
+        asyncio.run(shut_down_after_a_client_left())
 
         self.assertEqual('test', asyncio.run(ReliableQueue(inner).pop()).type)
 

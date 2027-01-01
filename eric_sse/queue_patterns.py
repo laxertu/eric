@@ -7,6 +7,7 @@ import traceback
 from typing import Sequence
 
 import eric_sse
+from eric_sse.cancellation import finish
 from eric_sse.handlers import QueuingErrorHandler, ListenerErrorHandler
 from eric_sse.message import MessageContract
 from eric_sse.queues import Queue, InMemoryQueue, _push_to_queues
@@ -219,22 +220,25 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
             await self.__locks.wait_free(popped.id)  # A nack() putting it back is about to delete its old entry
             await self.__in_flight.upsert(popped.id, {'message': popped, 'deadline': deadline})
         except (Exception, asyncio.CancelledError):
-            await self.__put_back(queued)
+            await finish(lambda: self.__put_back(queued))
             raise
         return popped
 
     async def __put_back(self, queued: ReliableMessage) -> None:
         try:
-            # Shielded, as another cancellation, e.g. a server shutting down after a client left, must not stop it
-            await asyncio.shield(self.__queue.push(queued))
+            await self.__queue.push(queued)
         except Exception as e:
             logger.error(f'Message {queued.id} lost, it could be neither stored in flight nor put back: {e!r}')
 
-    async def __fetch_in_flight(self, message_id: str) -> ReliableMessage | None:
+    async def __fetch_in_flight(self, message_id: str) -> dict | None:
         try:
-            return (await self.__in_flight.fetch_one(message_id))['message']
+            return await self.__in_flight.fetch_one(message_id)
         except ItemNotFound:
             return None
+
+    @staticmethod
+    def __is_expired(entry: dict, now: float) -> bool:
+        return entry['deadline'] is not None and entry['deadline'] <= now
 
     async def ack(self, message_id: str) -> bool:
         """
@@ -255,13 +259,19 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
         Returns False if it isn't in flight: unknown, already acknowledged, or put back in the queue.
         Errors of the wrapped queue are raised, and the message stays in flight.
         """
+        return await self.__requeue(message_id)
+
+    async def __requeue(self, message_id: str, expired_at: float | None = None) -> bool:
+        """
+        :param expired_at: Only if the message had expired at that time.
+        """
         async with self.__locks.of(message_id):
-            message = await self.__fetch_in_flight(message_id)
-            if message is None:
+            entry = await self.__fetch_in_flight(message_id)
+            if entry is None or (expired_at is not None and not self.__is_expired(entry, expired_at)):
                 return False
             # Pushed before deleting, so that a failure in between repeats the message instead of losing it. Under the
             # lock, or a consumer popping it meanwhile would have its new in-flight entry deleted.
-            await self.__queue.push(message)
+            await self.__queue.push(entry['message'])
             await self.__in_flight.delete(message_id)
         return True
 
@@ -272,11 +282,12 @@ class ReliableQueue(Queue[MessageContract, ReliableMessage]):
         now = time.time()
         expired = [
             entry['message'].id for entry in await self.__in_flight.fetch_by_prefix('')
-            if entry['deadline'] is not None and entry['deadline'] <= now
+            if self.__is_expired(entry, now)
         ]
         requeued = 0
         for message_id in expired:
-            requeued += await self.nack(message_id)
+            # Checked again: meanwhile it may have been put back and delivered to somebody else, with a new deadline
+            requeued += await self.__requeue(message_id, expired_at=now)
         return requeued
 
     async def in_flight(self) -> list[ReliableMessage]:

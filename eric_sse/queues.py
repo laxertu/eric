@@ -37,8 +37,8 @@ class Queue(ABC, Generic[MIn, MOut]):
 
         If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
         queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
-        ``asyncio.to_thread`` can't stop a call that is about to take a message. See ``SqliteQueue`` in
-        ``examples/tutorial_kv_storage.py``.
+        ``asyncio.to_thread`` can't stop a call that is about to take a message. :func:`~eric_sse.cancellation.finish`
+        helps with it, see ``SqliteQueue`` in ``examples/tutorial_kv_storage.py``.
 
         :param timeout: Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.
 

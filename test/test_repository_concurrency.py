@@ -115,6 +115,23 @@ class OverlappingOperations(IsolatedAsyncioTestCase):
         self.assertGreater(ticks, 5)
 
 
+class CustomChannels(IsolatedAsyncioTestCase):
+
+    async def test_connections_of_a_channel_that_returns_an_iterator_stay_stored(self):
+        class Channel(SSEChannel):
+            def get_connections(self):
+                return iter(super().get_connections())
+
+        repository = ChannelRepositoryBuilder(Channel).build()
+        channel = repository.create({})
+        connection = channel.add_connection()
+
+        for _ in range(2):
+            await repository.persist(channel)
+
+        self.assertEqual([connection.id], await repository.connections_repository.load_ids(channel.id))
+
+
 class IndependentChannels(IsolatedAsyncioTestCase):
 
     async def test_a_channel_does_not_wait_for_another_one(self):
@@ -160,6 +177,41 @@ class LongRunningApplications(TestCase):
 
         for _ in range(2):
             asyncio.run(overlap())
+
+    def test_a_cancelled_operation_that_is_remembered_does_not_break_the_next_event_loop(self):
+        repository = create_repository(UnevenStorage())
+        channel = repository.create({})
+        remembered = []
+
+        async def cancel_while_waiting():
+            persisting = [asyncio.create_task(repository.persist(channel)) for _ in range(2)]
+            await asyncio.sleep(0.002)
+            persisting[1].cancel()
+            remembered.extend(persisting)
+            await asyncio.wait(persisting)
+
+        async def overlap():
+            await asyncio.gather(*[repository.persist(channel) for _ in range(3)])
+
+        asyncio.run(cancel_while_waiting())
+        asyncio.run(overlap())
+
+        self.assertEqual([False, True], [task.cancelled() for task in remembered])
+
+    def test_memory_does_not_grow_with_finished_event_loops(self):
+        repository = create_repository(UnevenStorage())
+        channel = repository.create({})
+
+        async def overlap():
+            await asyncio.gather(*[repository.persist(channel) for _ in range(3)])
+
+        def loops_after(runs: int) -> int:
+            for _ in range(runs):
+                asyncio.run(overlap())
+            gc.collect()
+            return sum(isinstance(item, asyncio.AbstractEventLoop) for item in gc.get_objects())
+
+        self.assertEqual(loops_after(1), loops_after(5))
 
     def test_memory_does_not_grow_with_forgotten_channels(self):
         repository = create_repository(InMemoryStorage())

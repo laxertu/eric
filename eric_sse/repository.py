@@ -22,22 +22,26 @@ T = TypeVar('T')
 
 class _KeyedLocks:
     """
-    An asyncio lock per key, kept only while somebody holds it or waits for it. So locks of forgotten keys don't pile up,
-    and no lock outlives its event loop, that asyncio doesn't allow.
+    An asyncio lock per key, kept only while somebody holds it or waits for it, so locks of forgotten keys don't pile up.
+    Each event loop has its own ones, as asyncio doesn't allow sharing them. A loop is referenced only while one of its
+    locks is in use.
     """
     def __init__(self):
-        self.__locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+        self.__locks: WeakValueDictionary[tuple[asyncio.AbstractEventLoop, str], asyncio.Lock] = WeakValueDictionary()
 
     def of(self, key: str) -> asyncio.Lock:
         """Use it at once, as in ``async with locks.of(key)``: another call may return a different lock if this one is dropped."""
-        lock = self.__locks.get(key)
+        loop_key = (asyncio.get_running_loop(), key)
+        lock = self.__locks.get(loop_key)
         if lock is None:
-            lock = self.__locks[key] = asyncio.Lock()
+            lock = self.__locks[loop_key] = asyncio.Lock()
         return lock
 
     async def wait_free(self, key: str) -> None:
         """Waits until nobody holds the lock of **key**, without taking it. Cheap if nobody does."""
-        lock = self.__locks.get(key)
+        if not self.__locks:  # The usual case, and every pop of a ReliableQueue goes through here
+            return
+        lock = self.__locks.get((asyncio.get_running_loop(), key))
         if lock is not None:
             async with lock:
                 pass
@@ -311,7 +315,7 @@ class ChannelRepository(ChannelRepositoryInterface[C]):
         if type(stored) is not self.__channel_class:
             raise TypeError(f'{type(stored).__name__} channels cannot be persisted by a {self.__channel_class.__name__} repository')
         async with self.__writing(stored.id):
-            connections = stored.get_connections()
+            connections = list(stored.get_connections())
             await self.__storage.upsert(stored.id, stored.to_dict())
 
             persisted_connections_ids = await self.__connections_repository.load_ids(channel_id=stored.id)
