@@ -190,9 +190,12 @@ Two rules apply to every method:
    backend. Once the call has ended, it must write nothing more, and a message that ``pop`` has already taken must go
    back to the queue.
 
-With an async client you usually get the second rule for free, except for a ``pop`` that needs several steps. With threads
-you don't: a thread goes on after a cancellation, so its late write could, for example, bring back a deleted channel.
-:func:`~eric_sse.cancellation.finish` waits for the thread before letting the cancellation through:
+With an async client, check what it does when a call is cancelled: it must wait for the answer, or really cancel the
+request. If it only stops waiting, a request already sent may be applied after the call has ended and, for example, bring
+back a deleted channel. Threads have the same problem, as they go on after a cancellation.
+
+:func:`~eric_sse.cancellation.finish` waits for the work to end before letting the cancellation through. It works with
+threads, as here, and with coroutines:
 
 .. code-block:: python
 
@@ -232,9 +235,10 @@ you don't: a thread goes on after a cancellation, so its late write could, for e
             if message is not None:
                 self.client.put_first(message)
 
-Return the future of ``run_in_executor``, as above: with a coroutine, such as ``asyncio.to_thread``, the same call may
-run twice when the application shuts down. Don't wait for messages inside ``finish``, and give timeouts to remote calls, because a
-cancelled task doesn't end until ``finish`` does. :doc:`tutorial_kv_storage` has a complete queue and storage.
+With threads, return the future of ``run_in_executor``, as above. With a coroutine, such as ``asyncio.to_thread`` or a call
+to an async client, the work may run twice when the application shuts down, so it must tolerate it. Don't wait for messages
+inside ``finish``, and give timeouts to remote calls, because a cancelled task doesn't end until ``finish`` does.
+:doc:`tutorial_kv_storage` has a complete queue and storage.
 
 Where to go next
 ----------------

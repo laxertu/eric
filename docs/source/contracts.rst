@@ -23,7 +23,7 @@ them as passed without running them, so defining such a class raises a ``TypeErr
        while it's being persisted, or whose connections are incomplete, leaves nothing behind
    * - :class:`~eric_sse.contracts.channel.ChannelContract`
      - Channel classes: managing connections and delivering messages. Also that a stream ends when its connection is removed
-       or replaced, and takes nothing from the new one
+       or replaced, and takes nothing from the new one if it has a different queue
    * - :class:`~eric_sse.contracts.error_handling.ChannelErrorHandlingContract`
      - Channel classes, when queues and listeners fail
    * - :class:`~eric_sse.contracts.queue.QueueContract`
