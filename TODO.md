@@ -8,15 +8,17 @@ The bugs to fix first were fixed in 3.1.1.
 
 Found while making `dispatch`, `broadcast` and `on_message` async (2026-12-31).
 
-- **`process_queue()` yields nothing until the queue is empty**: if a producer never stops, results may never arrive.
-  Popping at most `max_workers` messages at a time solves it, together with the `process_queue()` bug below. Planned for
-  the next step of 4.0.0. *(read only)*
 - **A message is lost if its stream is cancelled during `on_message`**, e.g. because the client left, unless its queue is
   a `ReliableQueue`. Before 4.0.0 `on_message` couldn't be interrupted. Documented in `wait_next` and tested: decide
   whether that is enough.
 - **`MessageQueueListener.processor()` puts a data processing detail in the base listener**. It is there so that
   `ProfiledListener` can wrap a `DataProcessingListener`. Accepted for now: look for a simpler way if more wrappers or
   kinds of listener appear.
+- **Cancelling the task of `SocketServer.main()` leaves the server running and its socket file behind**: the clean-up is not
+  in a `finally`. Not fixed.
+- **`SocketServer.shutdown()` can hang on Python 3.12 and later** if a client connects at that very moment. Not fixed.
+- **On Python 3.10, `SocketClient.send_payload` leaks a connection** if it is cancelled while the server doesn't answer. Not
+  fixed.
 
 ## Other bugs
 
