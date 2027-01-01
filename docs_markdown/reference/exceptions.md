@@ -58,7 +58,7 @@ Concrete implementations of `ObjectRepositoryInterface` should wrap here the une
 
 ### *exception* StoppedListenerException
 
-Raised when waiting for messages of a listener that is not running, see [`deliver_next()`](entities.md#eric_sse.entities.AbstractChannel.deliver_next) and [`wait_next()`](entities.md#eric_sse.entities.AbstractChannel.wait_next).
+Raised when waiting for messages of a listener that is not running, see [`wait_next()`](entities.md#eric_sse.entities.AbstractChannel.wait_next).
 
 <a id="eric_sse.exception.StoppedListenerException.__init__"></a>
 

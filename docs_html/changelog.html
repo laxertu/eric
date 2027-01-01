@@ -47,7 +47,7 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="prev" title="Developers section" href="devs.html" />
+    <link rel="prev" title="Upgrading to 4.0" href="upgrading_4.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
@@ -209,12 +209,14 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Changelog</a></li>
 </ul>
 
@@ -371,6 +373,35 @@
                   
   <section id="changelog">
 <h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">#</a></h1>
+<p>4.0.0</p>
+<p>Everything that may wait for a backend is async only: if you await it, it may wait, if it is a plain method, it never does. See <a class="reference internal" href="upgrading_4.html"><span class="doc">Upgrading to 4.0</span></a>. eric-redis-queues and eric-api don’t support this version yet: stay on eric-sse&lt;4 with them</p>
+<ul class="simple">
+<li><p>BREAKING: AbstractChannel.dispatch() and broadcast() are async. Removed dispatch_async(): dispatch() replaces it</p></li>
+<li><p>BREAKING: removed AbstractChannel.deliver_next(): use “await channel.wait_next(connection_id, 0)”</p></li>
+<li><p>BREAKING: MessageQueueListener.on_message() is async and runs on the event loop, so listeners can dispatch messages or wait for something slow. A client that leaves cancels it: its message is lost, unless the queue is a ReliableQueue</p></li>
+<li><p>BREAKING: DataProcessingChannel.process_queue() runs the new DataProcessingListener.process(), a plain method, instead of on_message(). It raises a TypeError for other listeners, before taking any message</p></li>
+<li><p>BREAKING: SimpleDistributedApplicationListener.dispatch_to() is async. Actions are still plain functions</p></li>
+<li><p>BREAKING: methods of QueuingErrorHandler and ListenerErrorHandler, and DeadLetterHandler._dead_letter(), are async</p></li>
+<li><p>BREAKING: Queue has only push(), pop(timeout) and push_to_many(), all async. Removed push_async() and wait_pop(). The library no longer runs queues in threads: those with a blocking client have to do it</p></li>
+<li><p>BREAKING: InMemoryQueue is not thread-safe: from other threads, use asyncio.run_coroutine_threadsafe()</p></li>
+<li><p>BREAKING: ack(), nack(), requeue_expired() and in_flight() of ReliableQueue are async</p></li>
+<li><p>BREAKING: methods of KvStorage and of all repositories are async, except create(). load_all(), load_ids() and fetch_by_prefix() return lists</p></li>
+<li><p>BREAKING: a stream belongs to the connection it started with. If register_connection() replaces it with another one with the same id, the stream ends with an InvalidConnectionException, and so does process_queue(). Before, it went on with the messages of the new one</p></li>
+<li><p>BREAKING: ReliableQueue.pop() looks for expired messages at most once per second, or per visibility_timeout if it is shorter, as it reads all those in flight. The first pop() of each object always does it. Call requeue_expired() to do it at once</p></li>
+<li><p>BREAKING: ProfiledQueue counts all pops in pop_stats: removed wait_pop_stats. ProfiledListener counts processed messages in process_stats</p></li>
+<li><p>BREAKING: contracts must be mixed with IsolatedAsyncioTestCase. A plain TestCase raises a TypeError, as it would pass without running them</p></li>
+<li><p>BREAKING: AbstractChannel._pop_next() and _on_listener_error(), for subclasses, are async. _pop_next() accepts a timeout. Added _check_registered(), to notice that a connection has been replaced</p></li>
+<li><p>Added cancellation module: finish() runs some work to its end when a task is cancelled, e.g. because a client left. Authors of queues and storages need it to run blocking clients in threads</p></li>
+<li><p>process_queue() takes at most max_workers messages at a time: it yields results while messages go on arriving, and if the caller stops early the others stay in the queue</p></li>
+<li><p>ChannelRepository runs the operations on the same channel one at a time: a channel deleted while it is being persisted leaves nothing in the storage</p></li>
+<li><p>Connections are written and deleted in batches: storages can override the new KvStorage.upsert_many() and delete_many(), e.g. to use a single round trip. Repositories have persist_many() and delete_many(). The defaults call the single methods</p></li>
+<li><p>ReliableQueue and ProfiledQueue push broadcasts together, if the queues they wrap can</p></li>
+<li><p>FIX: a channel whose persist() was interrupted could leave listeners and queues that delete() didn’t find. The id of a connection is now written first</p></li>
+<li><p>FIX: ReliableQueue no longer loses a message if storing it in flight fails: it is put back. If the queue refuses it, it is kept in flight as expired, and the next pop() delivers it</p></li>
+<li><p>FIX: ReliableQueue.requeue_expired() could put back a message that had just been delivered again</p></li>
+<li><p>ChannelContract, QueueContract and ChannelRepositoryContract check replaced connections, messages pushed together, channels deleted while they are persisted, and channels with incomplete connections</p></li>
+<li><p>Docs: added Upgrading to 4.0 page, and how to write a queue or a storage, cancellation included. The documentation of previous versions is kept in the docs_archive directory of the repository</p></li>
+</ul>
 <p>3.2.0</p>
 <ul class="simple">
 <li><p>Added AbstractChannel.dispatch_async() and Queue.push_async(), that don’t block the event loop while a message is pushed. Queues that only implement push() run it in a thread. InMemoryQueue needs no thread</p></li>
@@ -672,12 +703,12 @@ if invoked more than one time with same listener</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="devs.html"
+       href="upgrading_4.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Developers section</p>
+        <p class="prev-next-title">Upgrading to 4.0</p>
       </div>
     </a>
 </div>

@@ -210,12 +210,14 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
 </ul>
 
@@ -377,36 +379,42 @@
 disconnects, it’s lost. <a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue" title="eric_sse.queue_patterns.ReliableQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableQueue</span></code></a> keeps popped messages <em>in flight</em> until they
 are acknowledged, so they can be delivered again. Delivery is <em>at least once</em>.</p>
 <ul class="simple">
-<li><p><a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> and <a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.wait_pop" title="eric_sse.queue_patterns.ReliableQueue.wait_pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_pop()</span></code></a>
-return a <a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableMessage" title="eric_sse.queue_patterns.ReliableMessage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableMessage</span></code></a> and keep it in flight;</p></li>
+<li><p><a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.pop" title="eric_sse.queue_patterns.ReliableQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns a <a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableMessage" title="eric_sse.queue_patterns.ReliableMessage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReliableMessage</span></code></a> and keeps
+it in flight;</p></li>
 <li><p><a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.ack" title="eric_sse.queue_patterns.ReliableQueue.ack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ack()</span></code></a> removes it for good, once it’s been handled;</p></li>
 <li><p><a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.nack" title="eric_sse.queue_patterns.ReliableQueue.nack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">nack()</span></code></a> puts it back in the queue at once;</p></li>
-<li><p>a message not acknowledged within <code class="docutils literal notranslate"><span class="pre">visibility_timeout</span></code> seconds is put back in the queue by
-<a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.requeue_expired" title="eric_sse.queue_patterns.ReliableQueue.requeue_expired"><code class="xref py py-meth docutils literal notranslate"><span class="pre">requeue_expired()</span></code></a>, that <code class="docutils literal notranslate"><span class="pre">pop</span></code> and <code class="docutils literal notranslate"><span class="pre">wait_pop</span></code> call before popping.
-With <code class="docutils literal notranslate"><span class="pre">visibility_timeout=None</span></code> it stays in flight until <code class="docutils literal notranslate"><span class="pre">nack</span></code>.</p></li>
+<li><p>a message not acknowledged within <code class="docutils literal notranslate"><span class="pre">visibility_timeout</span></code> seconds expires, and <code class="docutils literal notranslate"><span class="pre">pop</span></code> puts it back in the queue. With
+<code class="docutils literal notranslate"><span class="pre">visibility_timeout=None</span></code> it stays in flight until <code class="docutils literal notranslate"><span class="pre">nack</span></code>.</p></li>
 </ul>
 <p>Requeued messages go to the end of the queue.</p>
 <p><strong>Usage</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.queue_patterns</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReliableQueue</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.message</span><span class="w"> </span><span class="kn">import</span> <span class="n">Message</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.queue_patterns</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReliableQueue</span>
 
 <span class="n">queue</span> <span class="o">=</span> <span class="n">ReliableQueue</span><span class="p">(</span><span class="n">visibility_timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
-<span class="n">queue</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'order'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="p">{</span><span class="s1">'id'</span><span class="p">:</span> <span class="mi">1</span><span class="p">}))</span>
 
-<span class="n">msg</span> <span class="o">=</span> <span class="n">queue</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
-<span class="k">try</span><span class="p">:</span>
-    <span class="n">handle</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
-    <span class="n">queue</span><span class="o">.</span><span class="n">ack</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
-<span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-    <span class="n">queue</span><span class="o">.</span><span class="n">nack</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">await</span> <span class="n">queue</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">msg_type</span><span class="o">=</span><span class="s1">'order'</span><span class="p">,</span> <span class="n">msg_payload</span><span class="o">=</span><span class="p">{</span><span class="s1">'id'</span><span class="p">:</span> <span class="mi">1</span><span class="p">}))</span>
+
+    <span class="n">msg</span> <span class="o">=</span> <span class="k">await</span> <span class="n">queue</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">handle</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+        <span class="k">await</span> <span class="n">queue</span><span class="o">.</span><span class="n">ack</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">queue</span><span class="o">.</span><span class="n">nack</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">ack</span></code> and <code class="docutils literal notranslate"><span class="pre">nack</span></code> return <code class="docutils literal notranslate"><span class="pre">False</span></code> if the message isn’t in flight: unknown id, already acknowledged, or already put
 back in the queue because its visibility timeout expired. In the last case it will be delivered again.</p>
 <p>If the wrapped queue fails while a message is being put back, <code class="docutils literal notranslate"><span class="pre">nack</span></code> raises its error and the message stays in flight,
 so it can be put back later. A failure right after that can leave it both waiting and in flight, so it is delivered twice.</p>
-<p><code class="docutils literal notranslate"><span class="pre">ack</span></code>, <code class="docutils literal notranslate"><span class="pre">nack</span></code> and <code class="docutils literal notranslate"><span class="pre">pop</span></code> calls on the same <code class="docutils literal notranslate"><span class="pre">ReliableQueue</span></code> instance can come from several threads, if the
-wrapped queue and the storage allow it. Instances sharing the same storage, e.g. in different processes, are not
-coordinated.</p>
+<p>Calls on the same <code class="docutils literal notranslate"><span class="pre">ReliableQueue</span></code> instance can overlap, in the same event loop. From other threads, use
+<code class="docutils literal notranslate"><span class="pre">asyncio.run_coroutine_threadsafe</span></code>. Instances sharing the same storage, e.g. in different processes, are not coordinated.</p>
+<p><strong>When expired messages come back</strong></p>
+<p>Searching for them reads all the messages in flight, so <code class="docutils literal notranslate"><span class="pre">pop</span></code> doesn’t do it every time, but at most once per second, or
+once per <code class="docutils literal notranslate"><span class="pre">visibility_timeout</span></code> if it’s shorter. An expired message may therefore come back up to a second late, plus the
+time that a <code class="docutils literal notranslate"><span class="pre">pop</span></code> already waiting takes to end. The first <code class="docutils literal notranslate"><span class="pre">pop</span></code> of each queue object always searches, e.g. after a restart.</p>
+<p>To put them back at once, call <a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.requeue_expired" title="eric_sse.queue_patterns.ReliableQueue.requeue_expired"><code class="xref py py-meth docutils literal notranslate"><span class="pre">requeue_expired()</span></code></a>: it always searches.</p>
 <p><strong>Handling redeliveries</strong></p>
 <p>As delivery is <em>at least once</em>, the same message can be handled twice, e.g. when a consumer handles it but fails before
 acknowledging it. So handlers should be idempotent: handling a message again must have no further effect.</p>
@@ -434,7 +442,9 @@ it from <code class="docutils literal notranslate"><span class="pre">msg.message
 <p>A <code class="docutils literal notranslate"><span class="pre">ReliableQueue</span></code> is a <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a>, so a channel can use it for its connections, e.g. through a
 custom <a class="reference internal" href="reference/entities.html#eric_sse.connection.ConnectionsFactory" title="eric_sse.connection.ConnectionsFactory"><code class="xref py py-class docutils literal notranslate"><span class="pre">ConnectionsFactory</span></code></a> or <a class="reference internal" href="reference/persistence.html#eric_sse.builder.ChannelRepositoryBuilder.queues" title="eric_sse.builder.ChannelRepositoryBuilder.queues"><code class="xref py py-meth docutils literal notranslate"><span class="pre">queues()</span></code></a>.
 <a class="reference internal" href="reference/prefabs.html#eric_sse.prefabs.SSEChannel" title="eric_sse.prefabs.SSEChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">SSEChannel</span></code></a> sends the message id as the SSE <code class="docutils literal notranslate"><span class="pre">id</span></code> field, so a client can acknowledge what it
-received, e.g. calling an endpoint of your application that calls <code class="docutils literal notranslate"><span class="pre">ack</span></code>.</p>
+received, e.g. calling an endpoint of your application that awaits <code class="docutils literal notranslate"><span class="pre">ack</span></code>.</p>
+<p>If a client leaves while <code class="docutils literal notranslate"><span class="pre">on_message</span></code> is handling a message, the message stays in flight, and is delivered again after the
+visibility timeout. With other queues it would be lost.</p>
 <p><strong>Durability</strong></p>
 <p><code class="docutils literal notranslate"><span class="pre">ReliableQueue</span></code> wraps a queue for messages waiting to be popped, and a <a class="reference internal" href="reference/persistence.html#eric_sse.repository.KvStorage" title="eric_sse.repository.KvStorage"><code class="xref py py-class docutils literal notranslate"><span class="pre">KvStorage</span></code></a> for
 in-flight ones. Both default to in-memory implementations. With durable ones, unacknowledged messages survive a restart:</p>
@@ -442,10 +452,18 @@ in-flight ones. Both default to in-memory implementations. With durable ones, un
 </pre></div>
 </div>
 <p>It can be pickled if both can, so it can be persisted by a queue repository.</p>
-<p>There is one moment when a message can still be lost: if the process crashes after taking it from the queue and before
-storing it as in flight. The queue and the storage are independent, so both can’t change in a single step. If your
-application can’t accept it, write a <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a> that moves messages atomically in one backend, e.g.
-in a database transaction or with the Redis <code class="docutils literal notranslate"><span class="pre">LMOVE</span></code> command.</p>
+<p><strong>When a message can be lost</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">pop</span></code> takes a message from the queue, then stores it as in flight. If storing it fails, or <code class="docutils literal notranslate"><span class="pre">pop</span></code> is cancelled meanwhile,
+the message goes back to the queue. If the queue refuses it, it’s kept in flight as already expired, and the next <code class="docutils literal notranslate"><span class="pre">pop</span></code>
+delivers it. With <code class="docutils literal notranslate"><span class="pre">visibility_timeout=None</span></code> nothing expires: find it with
+<a class="reference internal" href="reference/queue_patterns.html#eric_sse.queue_patterns.ReliableQueue.in_flight" title="eric_sse.queue_patterns.ReliableQueue.in_flight"><code class="xref py py-meth docutils literal notranslate"><span class="pre">in_flight()</span></code></a> and call <code class="docutils literal notranslate"><span class="pre">nack</span></code>.</p>
+<p>So a message is lost only if:</p>
+<ul class="simple">
+<li><p>both the queue and the storage refuse it. This is logged as an error;</p></li>
+<li><p>the process crashes between the two steps. The queue and the storage are independent, so both can’t change in a single one.</p></li>
+</ul>
+<p>If your application can’t accept it, write a <a class="reference internal" href="reference/entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a> that moves messages atomically in one backend,
+e.g. in a database transaction or with the Redis <code class="docutils literal notranslate"><span class="pre">LMOVE</span></code> command.</p>
 <p>See <a class="reference internal" href="reference/queue_patterns.html"><span class="doc">Queue patterns</span></a> for the classes.</p>
 </section>
 

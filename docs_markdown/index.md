@@ -12,9 +12,17 @@
 
 Starting from 3.0.0, the project follows [semantic versioning](https://semver.org/).
 
+*Using an older version?*
+
+These pages describe version 4.
+
+* [Documentation of previous versions](https://github.com/laxertu/eric/tree/master/docs_archive)
+* [Upgrading to 4.0](upgrading_4.md)
+
 *Features*
 
 * Send to one connection or broadcast to all of them
+* Async only: what may wait for a remote backend is awaited, the rest never waits
 * SSE format was adopted by design, making the library suitable for such kind of model
 * Parallel message processing in an executor
 * Optional persistence layer, with pluggable storage engines and a builder that wires it
@@ -34,7 +42,7 @@ Starting from 3.0.0, the project follows [semantic versioning](https://semver.or
 * Home [https://github.com/laxertu/eric](https://github.com/laxertu/eric)
 * Tutorials: [Tutorials](tutorials.md)
 * Examples [https://github.com/laxertu/eric/tree/master/examples](https://github.com/laxertu/eric/tree/master/examples)
-* How eric-api manages its channels: [https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py](https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py)
+* How eric-api, that still uses eric-sse 3, manages its channels: [https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py](https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py)
 
 *Trivia*
 

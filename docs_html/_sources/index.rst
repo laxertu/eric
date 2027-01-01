@@ -6,6 +6,7 @@
    tutorials
    class_reference
    devs
+   upgrading_4
    changelog
 
 The lightweight library for async messaging nobody expects.
@@ -22,10 +23,18 @@ The lightweight library for async messaging nobody expects.
 
 Starting from 3.0.0, the project follows `semantic versioning <https://semver.org/>`_.
 
+*Using an older version?*
+
+These pages describe version 4.
+
+* `Documentation of previous versions <https://github.com/laxertu/eric/tree/master/docs_archive>`_
+* :doc:`upgrading_4`
+
 
 *Features*
 
 * Send to one connection or broadcast to all of them
+* Async only: what may wait for a remote backend is awaited, the rest never waits
 * SSE format was adopted by design, making the library suitable for such kind of model
 * Parallel message processing in an executor
 * Optional persistence layer, with pluggable storage engines and a builder that wires it
@@ -45,7 +54,7 @@ Starting from 3.0.0, the project follows `semantic versioning <https://semver.or
 * Home https://github.com/laxertu/eric
 * Tutorials: :doc:`tutorials`
 * Examples https://github.com/laxertu/eric/tree/master/examples
-* How eric-api manages its channels: https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py
+* How eric-api, that still uses eric-sse 3, manages its channels: https://github.com/laxertu/eric-api/blob/master/eric_api_core/channels.py
 
 
 *Trivia*

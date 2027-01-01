@@ -17,7 +17,7 @@ A message that could not be delivered or processed, plus where it was going and 
 It wraps the original message: [`id`](#eric_sse.queue_patterns.DeadLetter.id), [`type`](#eric_sse.queue_patterns.DeadLetter.type) and [`payload`](#eric_sse.queue_patterns.DeadLetter.payload) are the original ones,
 and [`message`](#eric_sse.queue_patterns.DeadLetter.message) keeps its class, e.g. a [`SignedMessage`](entities.md#eric_sse.message.SignedMessage) with its sender.
 
-To redeliver it: `channel.dispatch(dead_letter.connection_id, dead_letter.message)`.
+To redeliver it: `await channel.dispatch(dead_letter.connection_id, dead_letter.message)`.
 
 * **Parameters:**
   * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Id of the connection the message was meant for.
@@ -100,6 +100,9 @@ or, for every channel of a repository, with
 If pushing to the dead letter queue fails too, the error is logged and the message is lost:
 the handler never raises, so the original error is the one the channel re-raises or logs.
 
+A cancellation, e.g. because the client of a stream left, waits for the push to end. If the application shuts down
+during the push, it starts again: the same dead letter may be in the queue twice.
+
 * **Parameters:**
   **queue** ([*Queue*](entities.md#eric_sse.queues.Queue)) – The dead letter queue. Defaults to an [`InMemoryQueue`](entities.md#eric_sse.queues.InMemoryQueue).
 
@@ -118,7 +121,7 @@ The dead letter queue, e.g. to inspect or redeliver its messages.
 
 <a id="eric_sse.queue_patterns.DeadLetterHandler.handle_push_error"></a>
 
-#### handle_push_error(connection_id, msg, exception)
+#### *async* handle_push_error(connection_id, msg, exception)
 
 Called when pushing **msg** to the queue of connection **connection_id** fails. The exception is re-raised afterwards.
 
@@ -131,10 +134,11 @@ Called when pushing **msg** to the queue of connection **connection_id** fails. 
 
 <a id="eric_sse.queue_patterns.DeadLetterHandler.handle_on_message_error"></a>
 
-#### handle_on_message_error(connection_id, msg, exception)
+#### *async* handle_on_message_error(connection_id, msg, exception)
 
-Called when [`on_message()`](entities.md#eric_sse.listener.MessageQueueListener.on_message) of connection **connection_id** fails.
-The exception is not re-raised: **msg** is delivered anyway.
+Called when [`on_message()`](entities.md#eric_sse.listener.MessageQueueListener.on_message) of connection **connection_id** fails,
+or [`process()`](prefabs.md#eric_sse.prefabs.DataProcessingListener.process) if it runs in a
+[`DataProcessingChannel`](prefabs.md#eric_sse.prefabs.DataProcessingChannel). The exception is not re-raised: **msg** is delivered anyway.
 
 * **Parameters:**
   * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
@@ -145,9 +149,11 @@ The exception is not re-raised: **msg** is delivered anyway.
 
 <a id="eric_sse.queue_patterns.DeadLetterHandler._dead_letter"></a>
 
-#### \_dead_letter(connection_id, msg, exception)
+#### *async* \_dead_letter(connection_id, msg, exception)
 
 Pushes **msg** to the dead letter queue, wrapped in a [`DeadLetter`](#eric_sse.queue_patterns.DeadLetter). Override to change what is stored.
+
+It may run twice for the same message, see [`finish()`](cancellation.md#eric_sse.cancellation.finish).
 
 * **Parameters:**
   * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
@@ -218,14 +224,25 @@ Bases: [`Queue`](entities.md#eric_sse.queues.Queue)[[`MessageContract`](entities
 
 Reliable Queue pattern: a popped message isn’t removed, it is moved to an in-flight storage until it is acknowledged.
 
-* [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) and [`wait_pop()`](#eric_sse.queue_patterns.ReliableQueue.wait_pop) return a [`ReliableMessage`](#eric_sse.queue_patterns.ReliableMessage);
+* [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) returns a [`ReliableMessage`](#eric_sse.queue_patterns.ReliableMessage);
 * [`ack()`](#eric_sse.queue_patterns.ReliableQueue.ack) removes it for good, once it has been handled, e.g. when the client confirms it got it;
 * [`nack()`](#eric_sse.queue_patterns.ReliableQueue.nack) puts it back in the queue at once;
 * messages not acknowledged within **visibility_timeout** seconds are put back in the queue by [`requeue_expired()`](#eric_sse.queue_patterns.ReliableQueue.requeue_expired),
-  that [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) and [`wait_pop()`](#eric_sse.queue_patterns.ReliableQueue.wait_pop) call before popping.
+  that [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) calls before popping, but not every time.
+
+Searching expired messages reads all those in flight, so [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) does it at most once per second, or per
+**visibility_timeout** if it is shorter. An expired message may then be put back up to that much later, plus the time
+that a [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) already waiting takes to end, e.g. the **wait_timeout_seconds** of a stream. The first [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) of
+each queue object always searches, e.g. after a restart. Call [`requeue_expired()`](#eric_sse.queue_patterns.ReliableQueue.requeue_expired) to do it at once.
 
 Delivery is *at least once*: a message acknowledged after its visibility timeout may already have been put back,
 and is delivered again. Re-queued messages go to the end of the queue.
+
+If storing a popped message in flight fails, or [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) is cancelled meanwhile, the message is put back in the
+queue. If the queue refuses it, it is stored in flight as already expired, and the next [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) puts it back. With
+**visibility_timeout** None nothing does it: the message stays visible in [`in_flight()`](#eric_sse.queue_patterns.ReliableQueue.in_flight), and [`nack()`](#eric_sse.queue_patterns.ReliableQueue.nack) puts it
+back. It is lost only if both the queue and the storage refuse it, which is logged as an error,
+or if the process crashes after the message has left the queue and before it is in flight.
 
 It wraps another queue, that keeps the messages waiting to be popped, and a [`KvStorage`](persistence.md#eric_sse.repository.KvStorage)
 for in-flight messages. With durable ones, unacknowledged messages survive a restart.
@@ -247,7 +264,7 @@ It can be pickled if both can, so it can be persisted by a queue repository.
 
 <a id="eric_sse.queue_patterns.ReliableQueue.push"></a>
 
-#### push(message)
+#### *async* push(message)
 
 Pushes **message**, wrapped in a [`ReliableMessage`](#eric_sse.queue_patterns.ReliableMessage) with a new id.
 
@@ -256,60 +273,39 @@ Pushes **message**, wrapped in a [`ReliableMessage`](#eric_sse.queue_patterns.Re
 * **Return type:**
   None
 
-<a id="eric_sse.queue_patterns.ReliableQueue.push_async"></a>
+<a id="eric_sse.queue_patterns.ReliableQueue.push_to_many"></a>
 
-#### *async* push_async(message)
+#### *async classmethod* push_to_many(pushes)
 
-Pushes a message without blocking the event loop.
-
-The default implementation runs [`push()`](#eric_sse.queue_patterns.ReliableQueue.push) in a worker thread. Override it with a native async push when
-possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
-them redefines [`push()`](#eric_sse.queue_patterns.ReliableQueue.push), it must redefine this method too.
-
-If it is cancelled, the message may have been pushed or not.
+Wrapped queues of the same class are pushed together, with their own [`push_to_many()`](entities.md#eric_sse.queues.Queue.push_to_many).
 
 * **Parameters:**
-  **message** ([*MessageContract*](entities.md#eric_sse.message.MessageContract))
+  **pushes** ([*Sequence*](https://docs.python.org/3/library/typing.html#typing.Sequence) *[*[*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*ReliableQueue*](#eric_sse.queue_patterns.ReliableQueue) *,* [*MessageContract*](entities.md#eric_sse.message.MessageContract) *]* *]*)
 * **Return type:**
-  None
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Exception](https://docs.python.org/3/builtins/exceptions.html#Exception) | None]
 
 <a id="eric_sse.queue_patterns.ReliableQueue.pop"></a>
 
-#### pop(timeout=0)
+#### *async* pop(timeout=0)
 
 Next message from the queue.
 
+If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
+`asyncio.to_thread` can’t stop a call that is about to take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
+helps with it, see `SqliteQueue` in `examples/tutorial_kv_storage.py`.
+
 * **Parameters:**
-  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message. With 0 it returns immediately.
+  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.
 * **Return type:**
   [*ReliableMessage*](#eric_sse.queue_patterns.ReliableMessage)
 
 Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) if no message is available, after waiting
 **timeout** seconds.
 
-<a id="eric_sse.queue_patterns.ReliableQueue.wait_pop"></a>
-
-#### *async* wait_pop(timeout)
-
-Waits for the next message without blocking the event loop.
-
-The default implementation runs [`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) with **timeout** in a worker thread, so it takes one thread
-per waiting call. Override it with a native async wait when possible.
-
-Cancelling it doesn’t stop that thread, that keeps waiting until **timeout**. If it gets a message, it puts it
-back with [`push()`](#eric_sse.queue_patterns.ReliableQueue.push), so at the end of the queue. Override this method if [`push()`](#eric_sse.queue_patterns.ReliableQueue.push) doesn’t accept what
-[`pop()`](#eric_sse.queue_patterns.ReliableQueue.pop) returns.
-
-* **Parameters:**
-  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message.
-* **Return type:**
-  [*ReliableMessage*](#eric_sse.queue_patterns.ReliableMessage)
-
-Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) if no message arrives within **timeout**.
-
 <a id="eric_sse.queue_patterns.ReliableQueue.ack"></a>
 
-#### ack(message_id)
+#### *async* ack(message_id)
 
 Acknowledges a popped message, that is removed for good.
 
@@ -322,7 +318,7 @@ Returns False if it isn’t in flight: unknown, already acknowledged, or put bac
 
 <a id="eric_sse.queue_patterns.ReliableQueue.nack"></a>
 
-#### nack(message_id)
+#### *async* nack(message_id)
 
 Puts a popped message back in the queue at once.
 
@@ -336,7 +332,7 @@ Errors of the wrapped queue are raised, and the message stays in flight.
 
 <a id="eric_sse.queue_patterns.ReliableQueue.requeue_expired"></a>
 
-#### requeue_expired()
+#### *async* requeue_expired()
 
 Puts back in the queue messages not acknowledged within the visibility timeout. Returns how many.
 
@@ -345,7 +341,7 @@ Puts back in the queue messages not acknowledged within the visibility timeout. 
 
 <a id="eric_sse.queue_patterns.ReliableQueue.in_flight"></a>
 
-#### in_flight()
+#### *async* in_flight()
 
 Popped messages not yet acknowledged.
 

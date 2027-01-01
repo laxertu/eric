@@ -24,6 +24,8 @@ Generated from the source code.
   * [`DeadLetterHandler`](reference/queue_patterns.md#eric_sse.queue_patterns.DeadLetterHandler)
   * [`ReliableMessage`](reference/queue_patterns.md#eric_sse.queue_patterns.ReliableMessage)
   * [`ReliableQueue`](reference/queue_patterns.md#eric_sse.queue_patterns.ReliableQueue)
+* [Cancellation](reference/cancellation.md)
+  * [`finish()`](reference/cancellation.md#eric_sse.cancellation.finish)
 * [Profiling](reference/profiling.md)
   * [`CallStats`](reference/profiling.md#eric_sse.profiling.CallStats)
   * [`ProfiledQueue`](reference/profiling.md#eric_sse.profiling.ProfiledQueue)

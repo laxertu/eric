@@ -11,6 +11,7 @@ Generated from the source code.
    reference/persistence
    reference/handlers
    reference/queue_patterns
+   reference/cancellation
    reference/profiling
    reference/contracts
    reference/exceptions

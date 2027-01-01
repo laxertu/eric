@@ -48,7 +48,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Contracts" href="contracts.html" />
-    <link rel="prev" title="Queue patterns" href="queue_patterns.html" />
+    <link rel="prev" title="Cancellation" href="cancellation.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
@@ -214,12 +214,14 @@
 <li class="toctree-l2"><a class="reference internal" href="persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cancellation.html">Cancellation</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="../devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
 </ul>
 
@@ -382,15 +384,19 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue"><code class="docutils literal notranslate"><span class="pre">ProfiledQueue</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.queue"><code class="docutils literal notranslate"><span class="pre">queue</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.push_async"><code class="docutils literal notranslate"><span class="pre">push_async()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.push_to_many"><code class="docutils literal notranslate"><span class="pre">push_to_many()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener"><code class="docutils literal notranslate"><span class="pre">ProfiledListener</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.listener"><code class="docutils literal notranslate"><span class="pre">listener</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.on_message_stats"><code class="docutils literal notranslate"><span class="pre">on_message_stats</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.process_stats"><code class="docutils literal notranslate"><span class="pre">process_stats</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.on_message"><code class="docutils literal notranslate"><span class="pre">on_message()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.processor"><code class="docutils literal notranslate"><span class="pre">processor()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.process"><code class="docutils literal notranslate"><span class="pre">process()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.on_registered"><code class="docutils literal notranslate"><span class="pre">on_registered()</span></code></a></li>
 </ul>
 </li>
@@ -464,8 +470,10 @@ are called and how long they take:</p>
 <dt class="sig sig-object py" id="eric_sse.profiling.ProfiledQueue">
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ProfiledQueue</span></span><a class="headerlink" href="#eric_sse.profiling.ProfiledQueue" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="entities.html#eric_sse.queues.Queue" title="eric_sse.queues.Queue"><code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></a>[<a class="reference internal" href="entities.html#eric_sse.message.MIn" title="eric_sse.message.MIn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIn</span></code></a>, <a class="reference internal" href="entities.html#eric_sse.message.MOut" title="eric_sse.message.MOut"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MOut</span></code></a>]</p>
-<p>Wraps a queue and profiles its <code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code>, <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.pop" title="eric_sse.profiling.ProfiledQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> and <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.wait_pop" title="eric_sse.profiling.ProfiledQueue.wait_pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_pop()</span></code></a>. <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.push_async" title="eric_sse.profiling.ProfiledQueue.push_async"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push_async()</span></code></a> counts as a push.</p>
-<p>Times include waiting: a <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.wait_pop" title="eric_sse.profiling.ProfiledQueue.wait_pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_pop()</span></code></a> or a <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.pop" title="eric_sse.profiling.ProfiledQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with a timeout lasts until a message arrives,
+<p>Wraps a queue and profiles its <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.push" title="eric_sse.profiling.ProfiledQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a> and <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.pop" title="eric_sse.profiling.ProfiledQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a>.</p>
+<p>Each message of a <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.push_to_many" title="eric_sse.profiling.ProfiledQueue.push_to_many"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push_to_many()</span></code></a>, e.g. in a broadcast, counts as a push. Queues are pushed together, so the time
+of the call is divided equally among its messages.</p>
+<p>Times include waiting: a <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.pop" title="eric_sse.profiling.ProfiledQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with a timeout lasts until a message arrives,
 or the timeout expires. Empty pops raising a <a class="reference internal" href="exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a> are counted too.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -492,13 +500,9 @@ or the timeout expires. Empty pops raising a <a class="reference internal" href=
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledQueue.push_async">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push_async</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledQueue.push_async" title="Link to this definition">#</a></dt>
-<dd><p>Pushes a message without blocking the event loop.</p>
-<p>The default implementation runs <code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code> in a worker thread. Override it with a native async push when
-possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
-them redefines <code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code>, it must redefine this method too.</p>
-<p>If it is cancelled, the message may have been pushed or not.</p>
+<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledQueue.push">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledQueue.push" title="Link to this definition">#</a></dt>
+<dd><p>Adds a message. If it is cancelled, the message may have been pushed or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>message</strong> (<a class="reference internal" href="entities.html#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a>)</p>
@@ -510,12 +514,37 @@ them redefines <code class="xref py py-meth docutils literal notranslate"><span 
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledQueue.pop">
-<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledQueue.pop" title="Link to this definition">#</a></dt>
-<dd><p>Next message from the queue.</p>
+<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledQueue.push_to_many">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">push_to_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pushes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledQueue.push_to_many" title="Link to this definition">#</a></dt>
+<dd><p>Pushes each message to its queue, for backends that can do it in fewer calls, e.g. in a single round trip.</p>
+<p>Queues that don’t override it are pushed one by one, with <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.push" title="eric_sse.profiling.ProfiledQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>. If a class does, broadcasts call it once
+with all the queues of that class. Subclasses inherit the override: if one of them redefines <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.push" title="eric_sse.profiling.ProfiledQueue.push"><code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code></a>, it
+must redefine this method too.</p>
+<p>If it is cancelled, each message may have been pushed or not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns immediately.</p>
+<dd class="field-odd"><p><strong>pushes</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><em>Sequence</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em>[</em><a class="reference internal" href="#eric_sse.profiling.ProfiledQueue" title="eric_sse.profiling.ProfiledQueue"><em>ProfiledQueue</em></a><em>[</em><a class="reference internal" href="entities.html#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a><em>, </em><a class="reference internal" href="entities.html#eric_sse.message.MOut" title="eric_sse.message.MOut"><em>MOut</em></a><em>]</em><em>, </em><a class="reference internal" href="entities.html#eric_sse.message.MIn" title="eric_sse.message.MIn"><em>MIn</em></a><em>]</em><em>]</em>) – Pairs of queue and message. Queues are instances of this very class.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The error of each push, in the same order, or None if it succeeded. An error must not stop the others.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#Exception" title="(in Python v3.15)">Exception</a> | None]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledQueue.pop">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledQueue.pop" title="Link to this definition">#</a></dt>
+<dd><p>Next message from the queue.</p>
+<p>If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
+<code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code> can’t stop a call that is about to take a message. <a class="reference internal" href="cancellation.html#eric_sse.cancellation.finish" title="eric_sse.cancellation.finish"><code class="xref py py-func docutils literal notranslate"><span class="pre">finish()</span></code></a>
+helps with it, see <code class="docutils literal notranslate"><span class="pre">SqliteQueue</span></code> in <code class="docutils literal notranslate"><span class="pre">examples/tutorial_kv_storage.py</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="entities.html#eric_sse.message.MOut" title="eric_sse.message.MOut"><em>MOut</em></a></p>
@@ -525,34 +554,17 @@ them redefines <code class="xref py py-meth docutils literal notranslate"><span 
 <strong>timeout</strong> seconds.</p>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledQueue.wait_pop">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">wait_pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledQueue.wait_pop" title="Link to this definition">#</a></dt>
-<dd><p>Waits for the next message without blocking the event loop.</p>
-<p>The default implementation runs <a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.pop" title="eric_sse.profiling.ProfiledQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> with <strong>timeout</strong> in a worker thread, so it takes one thread
-per waiting call. Override it with a native async wait when possible.</p>
-<p>Cancelling it doesn’t stop that thread, that keeps waiting until <strong>timeout</strong>. If it gets a message, it puts it
-back with <code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code>, so at the end of the queue. Override this method if <code class="xref py py-meth docutils literal notranslate"><span class="pre">push()</span></code> doesn’t accept what
-<a class="reference internal" href="#eric_sse.profiling.ProfiledQueue.pop" title="eric_sse.profiling.ProfiledQueue.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a> returns.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds to wait for a message.</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="entities.html#eric_sse.message.MOut" title="eric_sse.message.MOut"><em>MOut</em></a></p>
-</dd>
-</dl>
-<p>Raises a <a class="reference internal" href="exceptions.html#eric_sse.exception.NoMessagesException" title="eric_sse.exception.NoMessagesException"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoMessagesException</span></code></a> if no message arrives within <strong>timeout</strong>.</p>
-</dd></dl>
-
 </dd></dl>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.profiling.ProfiledListener">
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ProfiledListener</span></span><a class="headerlink" href="#eric_sse.profiling.ProfiledListener" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="entities.html#eric_sse.listener.MessageQueueListener" title="eric_sse.listener.MessageQueueListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">MessageQueueListener</span></code></a>[<a class="reference internal" href="entities.html#eric_sse.message.M" title="eric_sse.message.M"><code class="xref py py-obj docutils literal notranslate"><span class="pre">M</span></code></a>]</p>
-<p>Wraps a listener and profiles its <a class="reference internal" href="#eric_sse.profiling.ProfiledListener.on_message" title="eric_sse.profiling.ProfiledListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a>.</p>
+<p>Wraps a listener and profiles its <a class="reference internal" href="#eric_sse.profiling.ProfiledListener.on_message" title="eric_sse.profiling.ProfiledListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a>, and its processing of messages if it is a
+<a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a>.</p>
 <p>It delegates every other call to it.</p>
+<p>Processing is recorded where it runs: with a <code class="docutils literal notranslate"><span class="pre">ProcessPoolExecutor</span></code> that’s another process, so
+<a class="reference internal" href="#eric_sse.profiling.ProfiledListener.process_stats" title="eric_sse.profiling.ProfiledListener.process_stats"><code class="xref py py-attr docutils literal notranslate"><span class="pre">process_stats</span></code></a> stays empty in this one.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>listener</strong> (<a class="reference internal" href="entities.html#eric_sse.listener.MessageQueueListener" title="eric_sse.listener.MessageQueueListener"><em>MessageQueueListener</em></a>) – The profiled listener.</p>
@@ -577,10 +589,51 @@ back with <code class="xref py py-meth docutils literal notranslate"><span class
 <dd><p>The profiled listener.</p>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledListener.on_message_stats">
+<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">on_message_stats</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#eric_sse.profiling.CallStats" title="eric_sse.profiling.CallStats"><span class="pre">CallStats</span></a></em><a class="headerlink" href="#eric_sse.profiling.ProfiledListener.on_message_stats" title="Link to this definition">#</a></dt>
+<dd><p>Times include what <a class="reference internal" href="#eric_sse.profiling.ProfiledListener.on_message" title="eric_sse.profiling.ProfiledListener.on_message"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code></a> awaits.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledListener.process_stats">
+<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">process_stats</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#eric_sse.profiling.CallStats" title="eric_sse.profiling.CallStats"><span class="pre">CallStats</span></a></em><a class="headerlink" href="#eric_sse.profiling.ProfiledListener.process_stats" title="Link to this definition">#</a></dt>
+<dd><p>Messages processed by <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingChannel.process_queue" title="eric_sse.prefabs.DataProcessingChannel.process_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process_queue()</span></code></a>.</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.profiling.ProfiledListener.on_message">
-<span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledListener.on_message" title="Link to this definition">#</a></dt>
-<dd><p>Event handler. It executes when a message is delivered to client</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledListener.on_message" title="Link to this definition">#</a></dt>
+<dd><p>Event handler. The channel awaits it when a message is delivered, before returning the message to the client.</p>
+<p>It runs on the event loop: await what takes time, and run blocking code in a thread, e.g. with
+<code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code>. Meanwhile other connections go on, while the next messages of this one wait.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>msg</strong> (<a class="reference internal" href="entities.html#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledListener.processor">
+<span class="sig-name descname"><span class="pre">processor</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledListener.processor" title="Link to this definition">#</a></dt>
+<dd><p>Function <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingChannel.process_queue" title="eric_sse.prefabs.DataProcessingChannel.process_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process_queue()</span></code></a> runs in its executor for every message.</p>
+<p>Raises a TypeError by default, as only a <a class="reference internal" href="prefabs.html#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a> can process messages.
+A listener that wraps another one should delegate it, as <a class="reference internal" href="#eric_sse.profiling.ProfiledListener" title="eric_sse.profiling.ProfiledListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">ProfiledListener</span></code></a> does.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><em>Callable</em></a>[[<a class="reference internal" href="entities.html#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>], None]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.profiling.ProfiledListener.process">
+<span class="sig-name descname"><span class="pre">process</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.profiling.ProfiledListener.process" title="Link to this definition">#</a></dt>
+<dd><p>Processes a message with the wrapped listener. Public, as executors using processes look it up by name.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>msg</strong> (<a class="reference internal" href="entities.html#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>)</p>
@@ -627,12 +680,12 @@ dispatch messages.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="queue_patterns.html"
+       href="cancellation.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Queue patterns</p>
+        <p class="prev-next-title">Cancellation</p>
       </div>
     </a>
     <a class="right-next"
@@ -672,15 +725,19 @@ dispatch messages.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue"><code class="docutils literal notranslate"><span class="pre">ProfiledQueue</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.queue"><code class="docutils literal notranslate"><span class="pre">queue</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.push_async"><code class="docutils literal notranslate"><span class="pre">push_async()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.push"><code class="docutils literal notranslate"><span class="pre">push()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.push_to_many"><code class="docutils literal notranslate"><span class="pre">push_to_many()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.pop"><code class="docutils literal notranslate"><span class="pre">pop()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledQueue.wait_pop"><code class="docutils literal notranslate"><span class="pre">wait_pop()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener"><code class="docutils literal notranslate"><span class="pre">ProfiledListener</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.listener"><code class="docutils literal notranslate"><span class="pre">listener</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.on_message_stats"><code class="docutils literal notranslate"><span class="pre">on_message_stats</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.process_stats"><code class="docutils literal notranslate"><span class="pre">process_stats</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.on_message"><code class="docutils literal notranslate"><span class="pre">on_message()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.processor"><code class="docutils literal notranslate"><span class="pre">processor()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.process"><code class="docutils literal notranslate"><span class="pre">process()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.profiling.ProfiledListener.on_registered"><code class="docutils literal notranslate"><span class="pre">on_registered()</span></code></a></li>
 </ul>
 </li>

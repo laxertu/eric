@@ -27,12 +27,10 @@ Persistence is always explicit: :meth:`~eric_sse.repository.ChannelRepository.cr
 :meth:`~eric_sse.entities.AbstractChannel.dispatch` and :meth:`~eric_sse.entities.AbstractChannel.broadcast` never
 need a ``persist()``.
 
-A queue only has to implement :meth:`~eric_sse.queues.Queue.pop` and :meth:`~eric_sse.queues.Queue.push`. The inherited
-:meth:`~eric_sse.queues.Queue.wait_pop` runs ``pop`` in a worker thread, so streams never block the event loop.
-A message that thread gets after the stream was cancelled is put back at the end of the queue.
-Override it if your backend can wait asynchronously.
-In the same way, :meth:`~eric_sse.queues.Queue.push_async` runs ``push`` in a thread, for
-:meth:`~eric_sse.entities.AbstractChannel.dispatch_async`.
+A queue only has to implement :meth:`~eric_sse.queues.Queue.push` and :meth:`~eric_sse.queues.Queue.pop`, and both are
+async. ``sqlite3`` blocks while it works, so here every query runs in a thread. When a client leaves, its pop is cancelled
+but the thread goes on: :func:`~eric_sse.cancellation.finish` waits for it, and a message it has already taken goes back to
+its place. With an async client you wouldn't need threads. :ref:`writing-a-backend` explains the rules.
 
 .. literalinclude:: ../../examples/tutorial_kv_storage.py
     :language: python

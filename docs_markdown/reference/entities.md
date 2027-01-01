@@ -162,7 +162,8 @@ They do nothing by default.
 **Error handlers**: errors raised by queues and listeners are passed to the handlers registered with
 [`add_queuing_error_handler()`](#eric_sse.entities.AbstractChannel.add_queuing_error_handler) and [`add_listener_error_handler()`](#eric_sse.entities.AbstractChannel.add_listener_error_handler).
 Then they are either re-raised or, when the channel swallows them, logged.
-An error raised by a handler is logged, and changes nothing else.
+Handlers are awaited: the operation that failed ends after them. An error raised by a handler is logged, and changes
+nothing else.
 Control flow exceptions, like [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException), are neither logged nor handled.
 
 * **Parameters:**
@@ -207,24 +208,40 @@ Registers a handler for errors raised by listeners. Handlers are called in regis
 * **Return type:**
   None
 
-<a id="eric_sse.entities.AbstractChannel._pop_next"></a>
+<a id="eric_sse.entities.AbstractChannel._check_registered"></a>
 
-#### \_pop_next(connection_id)
+#### \_check_registered(connection)
 
-Pops the next message of given connection, without notifying its listener: the first half of
-[`deliver_next()`](#eric_sse.entities.AbstractChannel.deliver_next), for subclasses that notify listeners their own way, e.g. in an executor.
-Then they must pass listener errors to [`_on_listener_error()`](#eric_sse.entities.AbstractChannel._on_listener_error).
+Raises an [`InvalidConnectionException`](exceptions.md#eric_sse.exception.InvalidConnectionException) if **connection** has been removed, or replaced by
+another one with the same id.
 
-Raises as [`deliver_next()`](#eric_sse.entities.AbstractChannel.deliver_next) does. Queue errors are re-raised after error handlers.
+For code that consumes a connection for a while: call it right before every [`wait_next()`](#eric_sse.entities.AbstractChannel.wait_next) or [`_pop_next()`](#eric_sse.entities.AbstractChannel._pop_next),
+without awaiting anything in between, as they take whatever connection has that id.
 
 * **Parameters:**
-  **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  **connection** ([*Connection*](#eric_sse.connection.Connection))
+* **Return type:**
+  None
+
+<a id="eric_sse.entities.AbstractChannel._pop_next"></a>
+
+#### *async* \_pop_next(connection_id, timeout=0)
+
+Waits for the next message of given connection, without notifying its listener: the first half of
+[`wait_next()`](#eric_sse.entities.AbstractChannel.wait_next), for subclasses that notify listeners their own way, e.g. in an executor.
+Then they must pass listener errors to [`_on_listener_error()`](#eric_sse.entities.AbstractChannel._on_listener_error).
+
+Raises as [`wait_next()`](#eric_sse.entities.AbstractChannel.wait_next) does. Queue errors are re-raised after error handlers.
+
+* **Parameters:**
+  * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  * **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
 * **Return type:**
   [*MOut*](#eric_sse.message.MOut)
 
 <a id="eric_sse.entities.AbstractChannel._on_listener_error"></a>
 
-#### \_on_listener_error(connection_id, msg, exception)
+#### *async* \_on_listener_error(connection_id, msg, exception)
 
 Logs an error raised by a listener’s `on_message`, and passes it to error handlers.
 
@@ -395,6 +412,14 @@ Entry point for message streaming. Starts the connection’s listener, and ends 
 Waits for messages through [`wait_next()`](#eric_sse.entities.AbstractChannel.wait_next), so an idle stream doesn’t consume CPU.
 A stopped listener is noticed at the latest after [`wait_timeout_seconds`](#eric_sse.entities.AbstractChannel.wait_timeout_seconds).
 
+The stream belongs to the connection registered when it starts. If that one is removed, or replaced through
+[`register_connection()`](#eric_sse.entities.AbstractChannel.register_connection), the stream ends with an [`InvalidConnectionException`](exceptions.md#eric_sse.exception.InvalidConnectionException),
+noticed as late as a stopped listener. Meanwhile it takes messages only from the queue of its own connection: if
+the new one uses the same queue, e.g. because it has been loaded from persistence, one of them may be taken.
+
+A message is yielded after the listener’s `on_message` has finished, and before waiting for the next one. If the
+stream is cancelled meanwhile, the message is lost, see [`wait_next()`](#eric_sse.entities.AbstractChannel.wait_next).
+
 Errors are yielded through [`adapt_error()`](#eric_sse.entities.AbstractChannel.adapt_error). After an [`InvalidConnectionException`](exceptions.md#eric_sse.exception.InvalidConnectionException), an [`InvalidChannelException`](exceptions.md#eric_sse.exception.InvalidChannelException) or a [`StoppedListenerException`](exceptions.md#eric_sse.exception.StoppedListenerException), the stream ends.
 Unexpected errors are logged and yielded as an [`InternalStreamError`](exceptions.md#eric_sse.exception.InternalStreamError), hiding
 their details, and [`on_error()`](#eric_sse.entities.AbstractChannel.on_error) decides whether the stream goes on.
@@ -435,35 +460,31 @@ so subclasses can override it to set up every new connection.
 
 Calls [`on_registered()`](#eric_sse.listener.MessageQueueListener.on_registered) on the connection’s listener.
 
+A different connection with the same id is replaced: its streams end as if it had been removed, see
+[`message_stream()`](#eric_sse.entities.AbstractChannel.message_stream), and the messages in its queue stay there. Hooks are not called. Registering the same object
+again doesn’t affect its streams.
+
 **Warning**: Listener and queue should belong to the same classes created by the connections factory (the connections repository, for channels built by a channel repository) to avoid compatibility issues with persistence layer
 
 * **Parameters:**
   **connection** ([*Connection*](#eric_sse.connection.Connection))
 
-<a id="eric_sse.entities.AbstractChannel.deliver_next"></a>
-
-#### deliver_next(connection_id)
-
-Returns next message of given connection.
-
-Raises a [`StoppedListenerException`](exceptions.md#eric_sse.exception.StoppedListenerException) if the listener is not running, even if its
-queue is empty, and a NoMessagesException if the queue is empty.
-Queue errors are re-raised after error handlers; listener errors are not, and the message is returned anyway.
-
-* **Parameters:**
-  **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
-* **Return type:**
-  [*MOut*](#eric_sse.message.MOut)
-
 <a id="eric_sse.entities.AbstractChannel.wait_next"></a>
 
 #### *async* wait_next(connection_id, timeout)
 
-Waits up to **timeout** seconds for the next message of given connection, without blocking the event loop.
+Waits up to **timeout** seconds for the next message of given connection, without blocking the event loop, and
+passes it to the listener’s [`on_message()`](#eric_sse.listener.MessageQueueListener.on_message). With 0 it doesn’t wait:
+it takes a message already queued, or raises at once. The time `on_message` takes is not limited.
 
 Raises a [`StoppedListenerException`](exceptions.md#eric_sse.exception.StoppedListenerException) if the listener is not running, as waiting for
 messages that it won’t receive is not allowed, and a NoMessagesException if no message arrives in time.
 Queue errors are re-raised after error handlers; listener errors are not, and the message is returned anyway.
+
+If it is cancelled during `on_message`, e.g. because the client of a stream left, the message is lost: it has
+already left the queue, and is not put back because the listener may have handled it. This is not a listener
+error, so handlers are not called. With a [`ReliableQueue`](queue_patterns.md#eric_sse.queue_patterns.ReliableQueue) the message stays in
+flight, and is delivered again after the visibility timeout.
 
 * **Parameters:**
   * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
@@ -473,44 +494,39 @@ Queue errors are re-raised after error handlers; listener errors are not, and th
 
 <a id="eric_sse.entities.AbstractChannel.dispatch"></a>
 
-#### dispatch(connection_id, msg)
+#### *async* dispatch(connection_id, msg)
 
-Adds a message to the connection’s queue, unless [`before_dispatch()`](#eric_sse.entities.AbstractChannel.before_dispatch) drops it. From async code, use
-[`dispatch_async()`](#eric_sse.entities.AbstractChannel.dispatch_async) if the queue has a remote backend: this method blocks until the message is pushed.
+Adds a message to the connection’s queue, unless [`before_dispatch()`](#eric_sse.entities.AbstractChannel.before_dispatch) drops it, without blocking the event loop
+while the message is pushed. It never waits for the listener.
 
 Queue errors are re-raised after error handlers.
-
-* **Parameters:**
-  * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
-  * **msg** ([*MIn*](#eric_sse.message.MIn))
-
-<a id="eric_sse.entities.AbstractChannel.dispatch_async"></a>
-
-#### *async* dispatch_async(connection_id, msg)
-
-As [`dispatch()`](#eric_sse.entities.AbstractChannel.dispatch), without blocking the event loop while the message is pushed. Hooks and error handlers run on it.
 
 Messages dispatched one after the other are kept in order, those dispatched at the same time may not. If it is
 cancelled, the message may have been pushed or not.
 
-A subclass that overrides [`dispatch()`](#eric_sse.entities.AbstractChannel.dispatch) must override this method too.
-
 * **Parameters:**
   * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
   * **msg** ([*MIn*](#eric_sse.message.MIn))
+* **Return type:**
+  None
 
 <a id="eric_sse.entities.AbstractChannel.broadcast"></a>
 
-#### broadcast(msg)
+#### *async* broadcast(msg)
 
-Enqueue a message to the connections registered when it starts. A queue error is logged, and doesn’t stop
-delivery to the other ones. Hooks and error handlers can remove connections meanwhile.
+Enqueue a message to the connections registered when it starts, without blocking the event loop. A queue error is
+logged, and doesn’t stop delivery to the other ones. Connections can be added or removed meanwhile.
 
 Queues whose class overrides [`push_to_many()`](#eric_sse.queues.Queue.push_to_many) are pushed together at the end, after
-calling [`before_dispatch()`](#eric_sse.entities.AbstractChannel.before_dispatch) for all the connections.
+calling [`before_dispatch()`](#eric_sse.entities.AbstractChannel.before_dispatch) for all the connections. The others are pushed one by one.
+
+Messages broadcast one after the other are kept in order, those broadcast at the same time may not. If it is
+cancelled, each connection may have got the message or not.
 
 * **Parameters:**
   **msg** ([*MIn*](#eric_sse.message.MIn))
+* **Return type:**
+  None
 
 <a id="eric_sse.entities.AbstractChannel.get_connection"></a>
 
@@ -536,7 +552,7 @@ Current connections. Adding or removing connections doesn’t change what it ret
 
 #### *async* watch()
 
-Streams channel messages through a new connection, removed when the stream ends:
+Streams channel messages through a new connection, removed when the stream ends, unless it has been replaced:
 
 ```default
 async for message in channel.watch():
@@ -626,58 +642,62 @@ Generic on the type of messages pushed (**MIn**) and popped (**MOut**), e.g. `Qu
 They differ when a queue transforms messages, as [`ReliableQueue`](queue_patterns.md#eric_sse.queue_patterns.ReliableQueue) does.
 Plain `Queue` holds any message.
 
-Implementations must provide [`pop()`](#eric_sse.queues.Queue.pop) and [`push()`](#eric_sse.queues.Queue.push). Override [`wait_pop()`](#eric_sse.queues.Queue.wait_pop) too if the backend
-can wait for messages without blocking a thread, as [`InMemoryQueue`](#eric_sse.queues.InMemoryQueue) does.
+Implementations must provide [`pop()`](#eric_sse.queues.Queue.pop) and [`push()`](#eric_sse.queues.Queue.push). Override [`push_to_many()`](#eric_sse.queues.Queue.push_to_many) too if the backend can push to
+many queues in one call.
+
+Methods run on the event loop, and must not block it: use an async client, or run a blocking one in a thread.
+
+A cancelled call **must not change the queue after it has ended**, e.g. push a message later. Threads go on after a
+cancellation, so `asyncio.to_thread` alone is not enough: wait for them with [`finish()`](cancellation.md#eric_sse.cancellation.finish):
+
+```default
+async def push(self, message):
+    await finish(lambda: asyncio.get_running_loop().run_in_executor(None, self.client.rpush, self.key, message))
+```
+
+See `SqliteQueue` in `examples/tutorial_kv_storage.py`.
+
+<a id="eric_sse.queues.Queue.push"></a>
+
+#### *abstractmethod async* push(message)
+
+Adds a message. If it is cancelled, the message may have been pushed or not.
+
+* **Parameters:**
+  **message** ([*MIn*](#eric_sse.message.MIn))
+* **Return type:**
+  None
 
 <a id="eric_sse.queues.Queue.pop"></a>
 
-#### *abstractmethod* pop(timeout=0)
+#### *abstractmethod async* pop(timeout=0)
 
 Next message from the queue.
 
+If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
+`asyncio.to_thread` can’t stop a call that is about to take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
+helps with it, see `SqliteQueue` in `examples/tutorial_kv_storage.py`.
+
 * **Parameters:**
-  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message. With 0 it returns immediately.
+  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.
 * **Return type:**
   [*MOut*](#eric_sse.message.MOut)
 
 Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) if no message is available, after waiting
 **timeout** seconds.
 
-<a id="eric_sse.queues.Queue.push"></a>
-
-#### *abstractmethod* push(message)
-
-* **Parameters:**
-  **message** ([*MIn*](#eric_sse.message.MIn))
-* **Return type:**
-  None
-
-<a id="eric_sse.queues.Queue.push_async"></a>
-
-#### *async* push_async(message)
-
-Pushes a message without blocking the event loop.
-
-The default implementation runs [`push()`](#eric_sse.queues.Queue.push) in a worker thread. Override it with a native async push when
-possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
-them redefines [`push()`](#eric_sse.queues.Queue.push), it must redefine this method too.
-
-If it is cancelled, the message may have been pushed or not.
-
-* **Parameters:**
-  **message** ([*MIn*](#eric_sse.message.MIn))
-* **Return type:**
-  None
-
 <a id="eric_sse.queues.Queue.push_to_many"></a>
 
-#### *classmethod* push_to_many(pushes)
+#### *async classmethod* push_to_many(pushes)
 
 Pushes each message to its queue, for backends that can do it in fewer calls, e.g. in a single round trip.
 
-Queues that don’t override it are pushed one by one. If a class does, broadcasts call it once with all the queues
-of that class. Subclasses inherit the override: if one of them redefines [`push()`](#eric_sse.queues.Queue.push), it must
-redefine this method too.
+Queues that don’t override it are pushed one by one, with [`push()`](#eric_sse.queues.Queue.push). If a class does, broadcasts call it once
+with all the queues of that class. Subclasses inherit the override: if one of them redefines [`push()`](#eric_sse.queues.Queue.push), it
+must redefine this method too.
+
+If it is cancelled, each message may have been pushed or not.
 
 * **Parameters:**
   **pushes** ([*Sequence*](https://docs.python.org/3/library/typing.html#typing.Sequence) *[*[*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*Queue*](#eric_sse.queues.Queue) *[*[*MIn*](#eric_sse.message.MIn) *,* [*MOut*](#eric_sse.message.MOut) *]* *,* [*MIn*](#eric_sse.message.MIn) *]* *]*) – Pairs of queue and message. Queues are instances of this very class.
@@ -685,26 +705,6 @@ redefine this method too.
   The error of each push, in the same order, or None if it succeeded. An error must not stop the others.
 * **Return type:**
   [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Exception](https://docs.python.org/3/builtins/exceptions.html#Exception) | None]
-
-<a id="eric_sse.queues.Queue.wait_pop"></a>
-
-#### *async* wait_pop(timeout)
-
-Waits for the next message without blocking the event loop.
-
-The default implementation runs [`pop()`](#eric_sse.queues.Queue.pop) with **timeout** in a worker thread, so it takes one thread
-per waiting call. Override it with a native async wait when possible.
-
-Cancelling it doesn’t stop that thread, that keeps waiting until **timeout**. If it gets a message, it puts it
-back with [`push()`](#eric_sse.queues.Queue.push), so at the end of the queue. Override this method if [`push()`](#eric_sse.queues.Queue.push) doesn’t accept what
-[`pop()`](#eric_sse.queues.Queue.pop) returns.
-
-* **Parameters:**
-  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message.
-* **Return type:**
-  [*MOut*](#eric_sse.message.MOut)
-
-Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) if no message arrives within **timeout**.
 
 <a id="eric_sse.queues.InMemoryQueue"></a>
 
@@ -714,9 +714,11 @@ Bases: [`Queue`](#eric_sse.queues.Queue)[[`M`](#eric_sse.message.M), [`M`](#eric
 
 In memory implementation. Not durable: its messages live in the current process only.
 
-It has a single consumer, as a queue belongs to one listener: concurrent [`wait_pop()`](#eric_sse.queues.InMemoryQueue.wait_pop) calls on the same
-queue are not supported. [`wait_pop()`](#eric_sse.queues.InMemoryQueue.wait_pop) waits natively, without threads or polling.
-[`push()`](#eric_sse.queues.InMemoryQueue.push) can be called from any thread.
+It has a single consumer, as a queue belongs to one listener: concurrent [`pop()`](#eric_sse.queues.InMemoryQueue.pop) calls with a timeout on the same
+queue are not supported.
+
+It is not thread-safe. From other threads use the event loop of its consumer, e.g.
+`asyncio.run_coroutine_threadsafe(channel.dispatch(connection_id, message), loop)`.
 
 It can’t be serialised (e.g. pickled), so it can only be persisted with storages that keep objects
 in process, such as [`InMemoryStorage`](persistence.md#eric_sse.repository.InMemoryStorage).
@@ -725,65 +727,35 @@ in process, such as [`InMemoryStorage`](persistence.md#eric_sse.repository.InMem
 
 #### \_\_init_\_()
 
+<a id="eric_sse.queues.InMemoryQueue.push"></a>
+
+#### *async* push(message)
+
+Adds a message. If it is cancelled, the message may have been pushed or not.
+
+* **Parameters:**
+  **message** ([*M*](#eric_sse.message.M))
+* **Return type:**
+  None
+
 <a id="eric_sse.queues.InMemoryQueue.pop"></a>
 
-#### pop(timeout=0)
+#### *async* pop(timeout=0)
 
 Next message from the queue.
 
+If it is cancelled, e.g. because the client of a stream left, no message must be lost: either it stays in the
+queue, or it is put back. This matters when the backend goes on after the cancellation, as threads do:
+`asyncio.to_thread` can’t stop a call that is about to take a message. [`finish()`](cancellation.md#eric_sse.cancellation.finish)
+helps with it, see `SqliteQueue` in `examples/tutorial_kv_storage.py`.
+
 * **Parameters:**
-  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message. With 0 it returns immediately.
+  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message. With 0 it returns a message already queued, or raises at once.
 * **Return type:**
   [*M*](#eric_sse.message.M)
 
 Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) if no message is available, after waiting
 **timeout** seconds.
-
-<a id="eric_sse.queues.InMemoryQueue.push"></a>
-
-#### push(message)
-
-* **Parameters:**
-  **message** ([*M*](#eric_sse.message.M))
-* **Return type:**
-  None
-
-<a id="eric_sse.queues.InMemoryQueue.push_async"></a>
-
-#### *async* push_async(message)
-
-Pushes a message without blocking the event loop.
-
-The default implementation runs [`push()`](#eric_sse.queues.InMemoryQueue.push) in a worker thread. Override it with a native async push when
-possible, as threads limit how many messages can be pushed at once. Subclasses inherit the override: if one of
-them redefines [`push()`](#eric_sse.queues.InMemoryQueue.push), it must redefine this method too.
-
-If it is cancelled, the message may have been pushed or not.
-
-* **Parameters:**
-  **message** ([*M*](#eric_sse.message.M))
-* **Return type:**
-  None
-
-<a id="eric_sse.queues.InMemoryQueue.wait_pop"></a>
-
-#### *async* wait_pop(timeout)
-
-Waits for the next message without blocking the event loop.
-
-The default implementation runs [`pop()`](#eric_sse.queues.InMemoryQueue.pop) with **timeout** in a worker thread, so it takes one thread
-per waiting call. Override it with a native async wait when possible.
-
-Cancelling it doesn’t stop that thread, that keeps waiting until **timeout**. If it gets a message, it puts it
-back with [`push()`](#eric_sse.queues.InMemoryQueue.push), so at the end of the queue. Override this method if [`push()`](#eric_sse.queues.InMemoryQueue.push) doesn’t accept what
-[`pop()`](#eric_sse.queues.InMemoryQueue.pop) returns.
-
-* **Parameters:**
-  **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for a message.
-* **Return type:**
-  [*M*](#eric_sse.message.M)
-
-Raises a [`NoMessagesException`](exceptions.md#eric_sse.exception.NoMessagesException) if no message arrives within **timeout**.
 
 <a id="module-eric_sse.listener"></a>
 
@@ -802,7 +774,8 @@ Base class for listeners.
 Generic on the type of messages it handles, e.g. `MessageQueueListener[SignedMessage]`. Plain
 `MessageQueueListener` handles any message.
 
-Optionally you can override on_message method if you need to inject code at message delivery time.
+Optionally you can override [`on_message()`](#eric_sse.listener.MessageQueueListener.on_message) if you need to inject code at message delivery time.
+To process messages in parallel, see [`DataProcessingListener`](prefabs.md#eric_sse.prefabs.DataProcessingListener).
 
 <a id="eric_sse.listener.MessageQueueListener.__init__"></a>
 
@@ -825,14 +798,29 @@ dispatch messages.
 
 <a id="eric_sse.listener.MessageQueueListener.on_message"></a>
 
-#### on_message(msg)
+#### *async* on_message(msg)
 
-Event handler. It executes when a message is delivered to client
+Event handler. The channel awaits it when a message is delivered, before returning the message to the client.
+
+It runs on the event loop: await what takes time, and run blocking code in a thread, e.g. with
+`asyncio.to_thread`. Meanwhile other connections go on, while the next messages of this one wait.
 
 * **Parameters:**
   **msg** ([*M*](#eric_sse.message.M))
 * **Return type:**
   None
+
+<a id="eric_sse.listener.MessageQueueListener.processor"></a>
+
+#### processor()
+
+Function [`process_queue()`](prefabs.md#eric_sse.prefabs.DataProcessingChannel.process_queue) runs in its executor for every message.
+
+Raises a TypeError by default, as only a [`DataProcessingListener`](prefabs.md#eric_sse.prefabs.DataProcessingListener) can process messages.
+A listener that wraps another one should delegate it, as [`ProfiledListener`](profiling.md#eric_sse.profiling.ProfiledListener) does.
+
+* **Return type:**
+  [*Callable*](https://docs.python.org/3/library/typing.html#typing.Callable)[[[*M*](#eric_sse.message.M)], None]
 
 <a id="eric_sse.listener.MessageQueueListener.start"></a>
 

@@ -214,12 +214,14 @@
 <li class="toctree-l2"><a class="reference internal" href="persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="../devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
 </ul>
 
@@ -380,6 +382,11 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.SSEChannel.adapt_error"><code class="docutils literal notranslate"><span class="pre">adapt_error()</span></code></a></li>
 </ul>
 </li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingListener"><code class="docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingListener.process"><code class="docutils literal notranslate"><span class="pre">process()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingListener.processor"><code class="docutils literal notranslate"><span class="pre">processor()</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingChannel"><code class="docutils literal notranslate"><span class="pre">DataProcessingChannel</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingChannel.__init__"><code class="docutils literal notranslate"><span class="pre">__init__()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingChannel.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
@@ -533,10 +540,49 @@ See <a class="reference external" href="https://developer.mozilla.org/en-US/docs
 </dd></dl>
 
 <dl class="py class">
+<dt class="sig sig-object py" id="eric_sse.prefabs.DataProcessingListener">
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">DataProcessingListener</span></span><a class="headerlink" href="#eric_sse.prefabs.DataProcessingListener" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="entities.html#eric_sse.listener.MessageQueueListener" title="eric_sse.listener.MessageQueueListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">MessageQueueListener</span></code></a>[<a class="reference internal" href="entities.html#eric_sse.message.M" title="eric_sse.message.M"><code class="xref py py-obj docutils literal notranslate"><span class="pre">M</span></code></a>], <a class="reference external" href="https://docs.python.org/3/library/abc.html#abc.ABC" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ABC</span></code></a></p>
+<p>Listener for <a class="reference internal" href="#eric_sse.prefabs.DataProcessingChannel.process_queue" title="eric_sse.prefabs.DataProcessingChannel.process_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">DataProcessingChannel.process_queue()</span></code></a>: implement <a class="reference internal" href="#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a>.</p>
+<p>With a <code class="docutils literal notranslate"><span class="pre">ProcessPoolExecutor</span></code> it is pickled for every message, so it must not keep its channel or anything else that
+can’t be pickled, and changes made to it by <a class="reference internal" href="#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a> stay in the worker process.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.prefabs.DataProcessingListener.process">
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">process</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.prefabs.DataProcessingListener.process" title="Link to this definition">#</a></dt>
+<dd><p>Processes a message. It is a plain method, as it runs in a thread or a process of the executor: it can block,
+and with threads it must be thread-safe.</p>
+<p>Only <a class="reference internal" href="#eric_sse.prefabs.DataProcessingChannel.process_queue" title="eric_sse.prefabs.DataProcessingChannel.process_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">DataProcessingChannel.process_queue()</span></code></a> calls it. Other ways to consume messages, such as
+<a class="reference internal" href="entities.html#eric_sse.entities.AbstractChannel.message_stream" title="eric_sse.entities.AbstractChannel.message_stream"><code class="xref py py-meth docutils literal notranslate"><span class="pre">message_stream()</span></code></a>, call <code class="xref py py-meth docutils literal notranslate"><span class="pre">on_message()</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>msg</strong> (<a class="reference internal" href="entities.html#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eric_sse.prefabs.DataProcessingListener.processor">
+<span class="sig-name descname"><span class="pre">processor</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.prefabs.DataProcessingListener.processor" title="Link to this definition">#</a></dt>
+<dd><p>Function <a class="reference internal" href="#eric_sse.prefabs.DataProcessingChannel.process_queue" title="eric_sse.prefabs.DataProcessingChannel.process_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process_queue()</span></code></a> runs in its executor for every message.</p>
+<p>Raises a TypeError by default, as only a <a class="reference internal" href="#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a> can process messages.
+A listener that wraps another one should delegate it, as <a class="reference internal" href="profiling.html#eric_sse.profiling.ProfiledListener" title="eric_sse.profiling.ProfiledListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">ProfiledListener</span></code></a> does.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><em>Callable</em></a>[[<a class="reference internal" href="entities.html#eric_sse.message.M" title="eric_sse.message.M"><em>M</em></a>], None]</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
 <dt class="sig sig-object py" id="eric_sse.prefabs.DataProcessingChannel">
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">DataProcessingChannel</span></span><a class="headerlink" href="#eric_sse.prefabs.DataProcessingChannel" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="entities.html#eric_sse.entities.AbstractChannel" title="eric_sse.entities.AbstractChannel"><code class="xref py py-class docutils literal notranslate"><span class="pre">AbstractChannel</span></code></a>[<a class="reference internal" href="entities.html#eric_sse.message.MIn" title="eric_sse.message.MIn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIn</span></code></a>, <a class="reference internal" href="entities.html#eric_sse.message.MOut" title="eric_sse.message.MOut"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MOut</span></code></a>]</p>
-<p>Channel intended for concurrent processing of data.</p>
+<p>Channel intended for concurrent processing of data, by listeners that extend <a class="reference internal" href="#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a>.</p>
 <p>Relies on <a class="reference external" href="https://docs.python.org/3/library/concurrent.futures.html#concurrent.futures.Executor">concurrent.futures.Executor</a>.
 Just override <strong>adapt</strong> method to control output returned to clients</p>
 <dl class="py method">
@@ -569,12 +615,20 @@ Just override <strong>adapt</strong> method to control output returned to client
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.prefabs.DataProcessingChannel.process_queue">
 <em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">process_queue</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">connection_id</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.prefabs.DataProcessingChannel.process_queue" title="Link to this definition">#</a></dt>
-<dd><p>Processes the messages in the queue of a given connection: runs its listener’s <code class="docutils literal notranslate"><span class="pre">on_message</span></code> concurrently in the executor,
-and yields each message, adapted, as soon as it’s processed. See <strong>adapt</strong> method.</p>
-<p>Errors are handled as by <a class="reference internal" href="entities.html#eric_sse.entities.AbstractChannel.deliver_next" title="eric_sse.entities.AbstractChannel.deliver_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">deliver_next()</span></code></a>, in the channel’s process:
+<dd><p>Processes the messages in the queue of a given connection: runs its listener’s
+<a class="reference internal" href="#eric_sse.prefabs.DataProcessingListener.process" title="eric_sse.prefabs.DataProcessingListener.process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">process()</span></code></a> concurrently in the executor, and yields each message, adapted, as soon as it’s processed. See <strong>adapt</strong> method.</p>
+<p>A result can also wait for the message being taken from the queue at that moment, i.e. for a call to its backend.</p>
+<p>It ends when it finds the queue empty. At most <strong>max_workers</strong> messages are taken from the queue at a time, so the
+others are still there if the caller stops earlier. Those being processed go on, and their errors reach error
+handlers, unless the event loop shuts down meanwhile: then their errors are lost.</p>
+<p>Raises a TypeError, leaving messages in the queue, if the listener is not a <a class="reference internal" href="#eric_sse.prefabs.DataProcessingListener" title="eric_sse.prefabs.DataProcessingListener"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a>.</p>
+<p>Errors are handled as by <a class="reference internal" href="entities.html#eric_sse.entities.AbstractChannel.wait_next" title="eric_sse.entities.AbstractChannel.wait_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_next()</span></code></a>, in the channel’s process:
 listener errors are logged and passed to error handlers, and the message is yielded anyway. Queue errors and a
-<a class="reference internal" href="exceptions.html#eric_sse.exception.StoppedListenerException" title="eric_sse.exception.StoppedListenerException"><code class="xref py py-class docutils literal notranslate"><span class="pre">StoppedListenerException</span></code></a> are re-raised after the messages already popped are
-yielded, so they are not lost.</p>
+<a class="reference internal" href="exceptions.html#eric_sse.exception.StoppedListenerException" title="eric_sse.exception.StoppedListenerException"><code class="xref py py-class docutils literal notranslate"><span class="pre">StoppedListenerException</span></code></a>, also when the listener is stopped meanwhile, are re-raised
+after the messages already popped are yielded, so they are not lost.</p>
+<p>It belongs to the connection registered when it starts. If that one is removed or replaced meanwhile, see
+<a class="reference internal" href="entities.html#eric_sse.entities.AbstractChannel.register_connection" title="eric_sse.entities.AbstractChannel.register_connection"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_connection()</span></code></a>, it takes no more messages, and raises an
+<a class="reference internal" href="exceptions.html#eric_sse.exception.InvalidConnectionException" title="eric_sse.exception.InvalidConnectionException"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidConnectionException</span></code></a> in the same way.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>connection_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
@@ -677,7 +731,7 @@ Receiving a message with one of these types will fire corresponding action.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.prefabs.SimpleDistributedApplicationListener.dispatch_to">
-<span class="sig-name descname"><span class="pre">dispatch_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">receiver_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.prefabs.SimpleDistributedApplicationListener.dispatch_to" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">dispatch_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">receiver_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.prefabs.SimpleDistributedApplicationListener.dispatch_to" title="Link to this definition">#</a></dt>
 <dd><p>Dispatches <strong>msg</strong> to connection <strong>receiver_id</strong>, signed with this listener’s connection id.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -691,8 +745,10 @@ Receiving a message with one of these types will fire corresponding action.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="eric_sse.prefabs.SimpleDistributedApplicationListener.on_message">
-<span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.prefabs.SimpleDistributedApplicationListener.on_message" title="Link to this definition">#</a></dt>
-<dd><p>Executes action corresponding to message’s type. Messages without an action are ignored.</p>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">on_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#eric_sse.prefabs.SimpleDistributedApplicationListener.on_message" title="Link to this definition">#</a></dt>
+<dd><p>Executes action corresponding to message’s type, and dispatches its responses to the sender. Messages without
+an action are ignored.</p>
+<p>Actions are plain functions that run on the event loop, so they must not wait for anything slow.</p>
 <p>Errors raised by the action are not handled here: the channel passes them to its listener error handlers.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1024,6 +1080,11 @@ Returns when done, and so does <strong>main</strong>. Same as sending SIGINT or 
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.SSEChannel.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.SSEChannel.adapt"><code class="docutils literal notranslate"><span class="pre">adapt()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.SSEChannel.adapt_error"><code class="docutils literal notranslate"><span class="pre">adapt_error()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingListener"><code class="docutils literal notranslate"><span class="pre">DataProcessingListener</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingListener.process"><code class="docutils literal notranslate"><span class="pre">process()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingListener.processor"><code class="docutils literal notranslate"><span class="pre">processor()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#eric_sse.prefabs.DataProcessingChannel"><code class="docutils literal notranslate"><span class="pre">DataProcessingChannel</span></code></a><ul class="nav section-nav flex-column">

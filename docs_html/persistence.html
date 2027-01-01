@@ -214,12 +214,14 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
 </ul>
 
@@ -373,7 +375,10 @@
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#">Persistence</a></li>
-<li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#builder">Builder</a></li>
+<li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#builder">Builder</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#interrupted-and-simultaneous-operations">Interrupted and simultaneous operations</a></li>
+</ul>
+</li>
 </ul>
 
             </nav>
@@ -402,14 +407,24 @@ stores everything in one storage instance, each kind of object under its own nam
 
 <span class="n">repository</span> <span class="o">=</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">(</span><span class="n">SSEChannel</span><span class="p">,</span> <span class="n">my_storage</span><span class="p">)</span><span class="o">.</span><span class="n">listeners</span><span class="p">(</span><span class="n">MyListener</span><span class="p">)</span><span class="o">.</span><span class="n">build</span><span class="p">()</span>
 
-<span class="n">channel</span> <span class="o">=</span> <span class="n">repository</span><span class="o">.</span><span class="n">create</span><span class="p">({</span><span class="s1">'retry_timeout_milliseconds'</span><span class="p">:</span> <span class="mi">100</span><span class="p">})</span>
-<span class="n">connection</span> <span class="o">=</span> <span class="n">channel</span><span class="o">.</span><span class="n">add_connection</span><span class="p">()</span>
-<span class="n">repository</span><span class="o">.</span><span class="n">persist</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_channel</span><span class="p">():</span>
+    <span class="n">channel</span> <span class="o">=</span> <span class="n">repository</span><span class="o">.</span><span class="n">create</span><span class="p">({</span><span class="s1">'retry_timeout_milliseconds'</span><span class="p">:</span> <span class="mi">100</span><span class="p">})</span>
+    <span class="n">connection</span> <span class="o">=</span> <span class="n">channel</span><span class="o">.</span><span class="n">add_connection</span><span class="p">()</span>
+    <span class="k">await</span> <span class="n">repository</span><span class="o">.</span><span class="n">persist</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Persistence is always explicit: channels and their connections are stored when you call <code class="docutils literal notranslate"><span class="pre">persist</span></code>. Messages are
 persisted by queues themselves, so <code class="docutils literal notranslate"><span class="pre">dispatch</span></code> and <code class="docutils literal notranslate"><span class="pre">broadcast</span></code> do not need a <code class="docutils literal notranslate"><span class="pre">persist</span></code>.</p>
+<section id="interrupted-and-simultaneous-operations">
+<h2>Interrupted and simultaneous operations<a class="headerlink" href="#interrupted-and-simultaneous-operations" title="Link to this heading">#</a></h2>
+<p>If <code class="docutils literal notranslate"><span class="pre">persist</span></code> or <code class="docutils literal notranslate"><span class="pre">delete</span></code> fails or is cancelled, part of it may have been done. Repeat it, or delete the channel.
+Meanwhile the channel loads without the connections that are not completely stored.</p>
+<p>Operations on the same channel run one at a time, in the order you call them, and those on different channels don’t wait
+for each other. This works inside one repository object: create one and share it. It doesn’t cover other processes, other
+repository objects on the same storage, or a sequence of yours such as “load, change, persist”.</p>
+<p>To write your own storage, see <a class="reference internal" href="docs.html#writing-a-backend"><span class="std std-ref">Writing a queue or a storage</span></a>, and <a class="reference internal" href="howto_repository.html"><span class="doc">How to test a custom channel repository</span></a> to test it.</p>
 <p>See <a class="reference internal" href="reference/persistence.html"><span class="doc">Persistence</span></a> for the classes.</p>
+</section>
 </section>
 
 
@@ -460,7 +475,10 @@ persisted by queues themselves, so <code class="docutils literal notranslate"><s
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#">Persistence</a></li>
-<li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#builder">Builder</a></li>
+<li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#builder">Builder</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#interrupted-and-simultaneous-operations">Interrupted and simultaneous operations</a></li>
+</ul>
+</li>
 </ul>
 
   </nav></div>

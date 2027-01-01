@@ -11,8 +11,10 @@ queue, the dead letter queue, where it can be inspected, redelivered or discarde
 
 * pushing it to a listener’s queue fails, e.g. the queue backend is down. The channel still re-raises the error (or logs it, in a broadcast);
 * the listener’s [`on_message()`](reference/entities.md#eric_sse.listener.MessageQueueListener.on_message) raises. The channel still delivers the message.
+  The same happens with [`process()`](reference/prefabs.md#eric_sse.prefabs.DataProcessingListener.process).
 
-Pop errors are not dead-lettered, because no message is available when they occur.
+Pop errors are not dead-lettered, because no message is available when they occur. Nor is a message whose `on_message` is
+cancelled because the client left: to keep it, use a [Reliable Queue](reliable_queue.md).
 
 **Setup**
 
@@ -57,13 +59,14 @@ A `DeadLetter` is a message itself, with the original `id`, `type` and `payload`
 ```python
 from eric_sse.exception import NoMessagesException
 
-while True:
-    try:
-        dead_letter = dead_letters.queue.pop()
-    except NoMessagesException:
-        break
-    print(dead_letter.connection_id, dead_letter.type, dead_letter.error)
-    channel.dispatch(dead_letter.connection_id, dead_letter.message)
+async def redeliver():
+    while True:
+        try:
+            dead_letter = await dead_letters.queue.pop()
+        except NoMessagesException:
+            break
+        print(dead_letter.connection_id, dead_letter.type, dead_letter.error)
+        await channel.dispatch(dead_letter.connection_id, dead_letter.message)
 ```
 
 If the connection no longer exists, `dispatch` raises an [`InvalidConnectionException`](reference/exceptions.md#eric_sse.exception.InvalidConnectionException).
@@ -88,9 +91,11 @@ or to skip some message types:
 
 ```python
 class SelectiveDeadLetterHandler(DeadLetterHandler):
-    def _dead_letter(self, connection_id, msg, exception):
+    async def _dead_letter(self, connection_id, msg, exception):
         if msg.type != 'heartbeat':
-            super()._dead_letter(connection_id, msg, exception)
+            await super()._dead_letter(connection_id, msg, exception)
 ```
+
+If the application shuts down meanwhile, it may run twice for the same message.
 
 See [Queue patterns](reference/queue_patterns.md) for the classes.

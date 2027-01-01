@@ -214,12 +214,14 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/persistence.html">Persistence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/handlers.html">Error handlers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/queue_patterns.html">Queue patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cancellation.html">Cancellation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/profiling.html">Profiling</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/contracts.html">Contracts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/exceptions.html">Exceptions</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="devs.html">Developers section</a></li>
+<li class="toctree-l1"><a class="reference internal" href="upgrading_4.html">Upgrading to 4.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
 </ul>
 
@@ -399,7 +401,7 @@ satisfy, whatever its parts. Your part is valid when all of them pass.</p>
 <section id="start-from-the-library-s-test-case">
 <h2>1. Start from the library’s test case<a class="headerlink" href="#start-from-the-library-s-test-case" title="Link to this heading">#</a></h2>
 <p>This is the whole test of <a class="reference internal" href="reference/persistence.html#eric_sse.repository.InMemoryStorage" title="eric_sse.repository.InMemoryStorage"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryStorage</span></code></a>:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">unittest</span><span class="w"> </span><span class="kn">import</span> <span class="n">TestCase</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">unittest</span><span class="w"> </span><span class="kn">import</span> <span class="n">IsolatedAsyncioTestCase</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.builder</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelRepositoryBuilder</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.prefabs</span><span class="w"> </span><span class="kn">import</span> <span class="n">SSEChannel</span>
@@ -407,7 +409,7 @@ satisfy, whatever its parts. Your part is valid when all of them pass.</p>
 <span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.contracts.repository</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelRepositoryContract</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">InMemoryStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">TestCase</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">InMemoryStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">IsolatedAsyncioTestCase</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">create_builder</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">(</span><span class="n">SSEChannel</span><span class="p">,</span> <span class="n">InMemoryStorage</span><span class="p">())</span>
 
@@ -415,20 +417,21 @@ satisfy, whatever its parts. Your part is valid when all of them pass.</p>
         <span class="k">return</span> <span class="p">{</span><span class="s1">'stream_delay_seconds'</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s1">'retry_timeout_milliseconds'</span><span class="p">:</span> <span class="mi">10</span><span class="p">}</span>
 </pre></div>
 </div>
-<p>You extend <a class="reference internal" href="reference/contracts.html#eric_sse.contracts.repository.ChannelRepositoryContract" title="eric_sse.contracts.repository.ChannelRepositoryContract"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryContract</span></code></a> together with <code class="docutils literal notranslate"><span class="pre">unittest.TestCase</span></code>,
-and implement two methods:</p>
+<p>You extend <a class="reference internal" href="reference/contracts.html#eric_sse.contracts.repository.ChannelRepositoryContract" title="eric_sse.contracts.repository.ChannelRepositoryContract"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryContract</span></code></a> together with
+<code class="docutils literal notranslate"><span class="pre">unittest.IsolatedAsyncioTestCase</span></code>, and implement two methods:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">create_builder()</span></code> returns a <a class="reference internal" href="reference/persistence.html#eric_sse.builder.ChannelRepositoryBuilder" title="eric_sse.builder.ChannelRepositoryBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelRepositoryBuilder</span></code></a> that uses your part. The
 contract builds the repository under test from it, once per test.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">channel_data()</span></code> returns the data the repository’s <code class="docutils literal notranslate"><span class="pre">create</span></code> needs to create a channel of the builder’s channel
 class. Leave <code class="docutils literal notranslate"><span class="pre">channel_id</span></code> out: the tests that need given ids add them.</p></li>
 </ul>
-<p>The contract is not a <code class="docutils literal notranslate"><span class="pre">TestCase</span></code> itself, so your test runner only collects your class.</p>
+<p>The contract is not a <code class="docutils literal notranslate"><span class="pre">TestCase</span></code> itself, so your test runner only collects your class. Its tests are async: with a plain
+<code class="docutils literal notranslate"><span class="pre">TestCase</span></code>, that would not run them, defining your class raises a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
 </section>
 <section id="put-your-part-in-the-builder">
 <h2>2. Put your part in the builder<a class="headerlink" href="#put-your-part-in-the-builder" title="Link to this heading">#</a></h2>
 <p>Write the same class for your part. What <code class="docutils literal notranslate"><span class="pre">create_builder()</span></code> returns depends on what you replace:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">unittest</span><span class="w"> </span><span class="kn">import</span> <span class="n">TestCase</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">unittest</span><span class="w"> </span><span class="kn">import</span> <span class="n">IsolatedAsyncioTestCase</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.builder</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelRepositoryBuilder</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">eric_sse.contracts.repository</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelRepositoryContract</span>
@@ -437,7 +440,7 @@ class. Leave <code class="docutils literal notranslate"><span class="pre">channe
 <span class="kn">from</span><span class="w"> </span><span class="nn">my_package</span><span class="w"> </span><span class="kn">import</span> <span class="n">MyStorage</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">MyStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">TestCase</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">IsolatedAsyncioTestCase</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">create_builder</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">:</span>
         <span class="c1"># A storage for everything: channels, connections, listeners and queues</span>
         <span class="k">return</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">(</span><span class="n">SSEChannel</span><span class="p">,</span> <span class="n">MyStorage</span><span class="p">())</span>
@@ -461,7 +464,7 @@ constructor arguments from <code class="docutils literal notranslate"><span clas
 <h2>3. Start every test from empty storage<a class="headerlink" href="#start-every-test-from-empty-storage" title="Link to this heading">#</a></h2>
 <p>Some use cases check that the repository returns <em>exactly</em> what was persisted, so leftovers of a previous test make
 them fail. <code class="docutils literal notranslate"><span class="pre">InMemoryStorage</span></code> is new for every test. With a database or a file, clean up around each test:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">MyStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">TestCase</span><span class="p">):</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">MyStorageTestCase</span><span class="p">(</span><span class="n">ChannelRepositoryContract</span><span class="p">,</span> <span class="n">IsolatedAsyncioTestCase</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">setUp</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">database</span> <span class="o">=</span> <span class="n">create_test_database</span><span class="p">()</span>
 
@@ -472,6 +475,7 @@ them fail. <code class="docutils literal notranslate"><span class="pre">InMemory
         <span class="k">return</span> <span class="n">ChannelRepositoryBuilder</span><span class="p">(</span><span class="n">SSEChannel</span><span class="p">,</span> <span class="n">MyStorage</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">database</span><span class="p">))</span>
 </pre></div>
 </div>
+<p>If cleaning up needs <code class="docutils literal notranslate"><span class="pre">await</span></code>, use <code class="docutils literal notranslate"><span class="pre">asyncSetUp</span></code> and <code class="docutils literal notranslate"><span class="pre">asyncTearDown</span></code>.</p>
 <p>If cleaning up is not possible, e.g. a shared server, give each builder its own namespace instead, such as a random
 key prefix.</p>
 </section>
@@ -523,6 +527,13 @@ key prefix.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">test_connections_deleted_while_loading_their_channel_are_skipped</span></code></p></td>
 <td><p>A connection whose listener or queue is missing doesn’t prevent loading its channel.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">test_a_channel_with_incomplete_connections_can_be_deleted</span></code></p></td>
+<td><p>Deleting a channel whose listeners or queues are partly missing, e.g. after an interrupted <code class="docutils literal notranslate"><span class="pre">persist</span></code>, deletes all
+the rest.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">test_a_channel_deleted_while_it_is_being_persisted_leaves_nothing_behind</span></code></p></td>
+<td><p>Simultaneous operations on a channel run one after the other.</p></td>
+</tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">test_deleting_a_channel_twice_does_not_fail</span></code></p></td>
 <td><p>Deleting is idempotent.</p></td>
 </tr>
@@ -540,9 +551,8 @@ key prefix.</p>
 <li><p><strong>A missing key raises the wrong error.</strong> <a class="reference internal" href="reference/persistence.html#eric_sse.repository.KvStorage.fetch_one" title="eric_sse.repository.KvStorage.fetch_one"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fetch_one()</span></code></a> must raise
 <a class="reference internal" href="reference/exceptions.html#eric_sse.exception.ItemNotFound" title="eric_sse.exception.ItemNotFound"><code class="xref py py-class docutils literal notranslate"><span class="pre">ItemNotFound</span></code></a>, not your database’s own error, e.g. a <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>.</p></li>
 <li><p><strong>Deleting a missing key raises.</strong> <a class="reference internal" href="reference/persistence.html#eric_sse.repository.KvStorage.delete" title="eric_sse.repository.KvStorage.delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">delete()</span></code></a> must do nothing instead.</p></li>
-<li><p><strong>Deletions break a running search.</strong> Repositories delete keys while iterating the results of
-<a class="reference internal" href="reference/persistence.html#eric_sse.repository.KvStorage.fetch_by_prefix" title="eric_sse.repository.KvStorage.fetch_by_prefix"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fetch_by_prefix()</span></code></a>, so it must not iterate over a live view of your data, e.g.
-collect the keys first.</p></li>
+<li><p><strong>A method is not async, or a search yields its results.</strong> All the methods are awaited, so they must be <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>, and
+<a class="reference internal" href="reference/persistence.html#eric_sse.repository.KvStorage.fetch_by_prefix" title="eric_sse.repository.KvStorage.fetch_by_prefix"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fetch_by_prefix()</span></code></a> must return a list: with <code class="docutils literal notranslate"><span class="pre">yield</span></code> it can’t be awaited.</p></li>
 <li><p><strong>Queues can’t be stored.</strong> If your storage serialises values, e.g. with <code class="docutils literal notranslate"><span class="pre">pickle</span></code>, the default
 <a class="reference internal" href="reference/entities.html#eric_sse.queues.InMemoryQueue" title="eric_sse.queues.InMemoryQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryQueue</span></code></a> fails, as it can only live in memory. Give the builder a durable queue with
 <code class="docutils literal notranslate"><span class="pre">.queues(factory)</span></code>, that stores its messages itself, and test it with
@@ -551,6 +561,9 @@ collect the keys first.</p></li>
 database client, must leave them out when it’s serialised, e.g. in <code class="docutils literal notranslate"><span class="pre">__getstate__</span></code>, and get them again on load. For
 the channel, use <a class="reference internal" href="reference/entities.html#eric_sse.listener.MessageQueueListener.on_registered" title="eric_sse.listener.MessageQueueListener.on_registered"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_registered()</span></code></a>, that is called on load too.</p></li>
 </ul>
+<p><strong>What the tests can’t tell you</strong></p>
+<p>They pass also if your storage blocks the event loop, or writes something after its call has been cancelled. Check both
+yourself, see <a class="reference internal" href="docs.html#writing-a-backend"><span class="std std-ref">Writing a queue or a storage</span></a>.</p>
 </section>
 <section id="keep-it-in-your-suite">
 <h2>6. Keep it in your suite<a class="headerlink" href="#keep-it-in-your-suite" title="Link to this heading">#</a></h2>

@@ -45,7 +45,7 @@ class ChatUser(MessageQueueListener):
         super().__init__()
         self.name = name
 
-    def on_message(self, msg: MessageContract) -> None:
+    async def on_message(self, msg: MessageContract) -> None:
         # Leaving the room is just a message: stopping the listener ends its stream
         if msg.type == 'goodbye':
             self.stop()
@@ -85,19 +85,19 @@ async def main():
     bob_connection = room.register_listener(bob)
 
     # 4. Messages can be dispatched before streams start: they wait in each connection's queue
-    room.dispatch(alice_connection.id, Message(msg_type='private', msg_payload='hi alice, welcome!'))
+    await room.dispatch(alice_connection.id, Message(msg_type='private', msg_payload='hi alice, welcome!'))
 
     # 5. Stream to every user concurrently
     connections = (alice_connection, bob_connection)
     sessions = [asyncio.create_task(user_session(room, connection)) for connection in connections]
     await asyncio.sleep(0.1)
 
-    room.broadcast(Message(msg_type='chat', msg_payload='hello everybody'))
-    room.broadcast(Message(msg_type='chat', msg_payload='buy spam now'))  # Dropped by before_dispatch
+    await room.broadcast(Message(msg_type='chat', msg_payload='hello everybody'))
+    await room.broadcast(Message(msg_type='chat', msg_payload='buy spam now'))  # Dropped by before_dispatch
     await asyncio.sleep(0.1)
 
     # 6. Leave: each listener stops on its 'goodbye' message, its stream ends, and the connection is removed
-    room.broadcast(Message(msg_type='goodbye'))
+    await room.broadcast(Message(msg_type='goodbye'))
     await asyncio.gather(*sessions)
     for connection in connections:
         room.remove_connection(connection.id)

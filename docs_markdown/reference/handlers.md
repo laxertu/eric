@@ -10,11 +10,12 @@
 
 Handles errors raised by queues, see [`add_queuing_error_handler()`](entities.md#eric_sse.entities.AbstractChannel.add_queuing_error_handler).
 
-Methods do nothing by default: override the ones you need.
+Methods do nothing by default: override the ones you need. The channel awaits them, so the operation that failed
+lasts until they finish.
 
 <a id="eric_sse.handlers.QueuingErrorHandler.handle_push_error"></a>
 
-#### handle_push_error(connection_id, msg, exception)
+#### *async* handle_push_error(connection_id, msg, exception)
 
 Called when pushing **msg** to the queue of connection **connection_id** fails. The exception is re-raised afterwards.
 
@@ -27,7 +28,7 @@ Called when pushing **msg** to the queue of connection **connection_id** fails. 
 
 <a id="eric_sse.handlers.QueuingErrorHandler.handle_pop_error"></a>
 
-#### handle_pop_error(connection_id, exception)
+#### *async* handle_pop_error(connection_id, exception)
 
 Called when popping from the queue of connection **connection_id** fails. The exception is re-raised afterwards.
 
@@ -43,14 +44,16 @@ Called when popping from the queue of connection **connection_id** fails. The ex
 
 Handles errors raised by listeners, see [`add_listener_error_handler()`](entities.md#eric_sse.entities.AbstractChannel.add_listener_error_handler).
 
-Methods do nothing by default: override the ones you need.
+Methods do nothing by default: override the ones you need. The channel awaits them, so the operation that failed
+lasts until they finish.
 
 <a id="eric_sse.handlers.ListenerErrorHandler.handle_on_message_error"></a>
 
-#### handle_on_message_error(connection_id, msg, exception)
+#### *async* handle_on_message_error(connection_id, msg, exception)
 
-Called when [`on_message()`](entities.md#eric_sse.listener.MessageQueueListener.on_message) of connection **connection_id** fails.
-The exception is not re-raised: **msg** is delivered anyway.
+Called when [`on_message()`](entities.md#eric_sse.listener.MessageQueueListener.on_message) of connection **connection_id** fails,
+or [`process()`](prefabs.md#eric_sse.prefabs.DataProcessingListener.process) if it runs in a
+[`DataProcessingChannel`](prefabs.md#eric_sse.prefabs.DataProcessingChannel). The exception is not re-raised: **msg** is delivered anyway.
 
 * **Parameters:**
   * **connection_id** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
